@@ -797,8 +797,8 @@
 
     var chips = [];
     chips.push('<span class="hchip">레이드 <b>' + t.done + '／' + t.total + '</b></span>');
-    if(partyData.updated) chips.push('<span class="hchip snap">파티 <b>' + partyWhen() + '</b></span>');
-    if(dashUpdated) chips.push('<span class="hchip snap">점수 <b>' + dashWhen() + '</b></span>');
+    if(partyData.updated) chips.push('<span class="hchip snap" title="민코드 파티를 마지막으로 저장한 시각 (바뀐 게 없으면 그대로)">파티 저장 <b>' + partyWhen() + '</b></span>');
+    if(dashUpdated) chips.push('<span class="hchip snap" title="전투력·로펙 점수 스냅샷 시각">점수 <b>' + dashWhen() + '</b></span>');
     chips.push(ratioSpan('free', '유통', t.earnF, t.allF));
     chips.push(ratioSpan('bound', '귀속', t.earnB, t.allB));
     sum.innerHTML = chips.join('');
