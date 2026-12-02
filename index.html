@@ -124,15 +124,6 @@
   .rtap .rnm{font-size:10.5px;font-weight:800;letter-spacing:-.3px;word-break:keep-all}
   .rtap .rg{font-size:9px;font-weight:700;font-variant-numeric:tabular-nums;
             color:#5f5c75;letter-spacing:-.2px}
-  .rtap .rparty{
-    font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:4px;
-    background:rgba(169,156,245,.2);color:#b6abf8;letter-spacing:-.2px;
-  }
-  .rtap.on .rparty{background:rgba(232,189,111,.3);color:#ffe9bd}
-  .rassign{
-    padding:5px 12px 0;font-size:10px;font-weight:700;color:#a99cf5;
-    font-variant-numeric:tabular-nums;letter-spacing:-.2px;
-  }
   .rtap.on{
     border-color:var(--gold);
     background:linear-gradient(160deg,rgba(232,189,111,.22),rgba(232,189,111,.09));
@@ -829,22 +820,6 @@
     head.appendChild(tot);
     card.appendChild(head);
 
-    // 민코드 배정 요약: 세르카3 · 벨가2 · 지평1
-    var a = partyData.assign[c.name];
-    if(a){
-      var sumBar = document.createElement('div');
-      sumBar.className = 'rassign';
-      var bits = [];
-      ['serca','bel','sanctuary','end','a4','a3'].forEach(function(g){
-        var e = a[g];
-        var n = (e && typeof e === 'object') ? e.p : e;
-        if(n > 0) bits.push(GROUP_LABEL[g] + n);
-      });
-      if(bits.length){
-        sumBar.textContent = bits.join(' · ');
-        card.appendChild(sumBar);
-      }
-    }
 
     var raids = raidsFor(c.ilv);
     var sumF = 0, sumB = 0, allG = 0;
@@ -895,21 +870,9 @@
     rg.className = 'rg';
     rg.textContent = fmt0(r.gold[0] + r.gold[1]) + 'G';
 
-    var pn = partyOf(c, r);
-    if(pn){
-      var pb = document.createElement('div');
-      pb.className = 'rparty';
-      pb.textContent = pn + '파티';
-      nm.textContent = r.name + ' · ' + pn + '파티';
-      tap.appendChild(tick);
-      tap.appendChild(nm);
-      tap.appendChild(pb);
-      tap.appendChild(rg);
-    }else{
-      tap.appendChild(tick);
-      tap.appendChild(nm);
-      tap.appendChild(rg);
-    }
+    tap.appendChild(tick);
+    tap.appendChild(nm);
+    tap.appendChild(rg);
 
     tap.addEventListener('click', function(){
       s.done = !s.done;
