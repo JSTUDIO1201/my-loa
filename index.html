@@ -498,6 +498,49 @@
   // 로펙 페이지에서 로펙 점수와 인게임 전투력을 함께 읽는다.
   // 공식 API 의 CombatPower 는 로펙 화면의 '인게임 전투력' 과 값이 다르므로
   // 두 숫자를 같은 출처에서 받아야 앱과 로펙 화면이 어긋나지 않는다.
+  // ---- 인게임 전투력·로펙 점수는 대시보드 data.json 을 그대로 쓴다 ----
+  // https://jstudio1201.github.io/loa-expedition-dashboard/data.json
+  // 대시보드가 로펙 캐릭터 페이지를 수집해 두고, 역대 최고 기록(best_*)까지 갖고 있다.
+  // CORS 가 열려 있어 앱에서 바로 읽을 수 있다.
+  var DASH_URL = 'https://jstudio1201.github.io/loa-expedition-dashboard/data.json';
+  var dashData = null;   // { nickname: {...} }
+
+  function fetchDash(){
+    return fetch(DASH_URL + '?t=' + Date.now(), { cache:'no-store' })
+      .then(function(res){
+        if(!res.ok) throw new Error('DASH ' + res.status);
+        return res.json();
+      })
+      .then(function(o){
+        var m = {};
+        var list = (o && o.characters) || [];
+        list.forEach(function(x){
+          if(x && x.nickname) m[x.nickname] = x;
+        });
+        dashData = m;
+        dashUpdated = (o && o.updated_at) || null;
+        return m;
+      })
+      .catch(function(){ return dashData || {}; });
+  }
+  var dashUpdated = null;
+
+  // 대시보드 값으로 캐릭터의 전투력·로펙 점수를 채운다. 없으면 false.
+  function applyDash(c){
+    if(!dashData) return false;
+    var d = dashData[c.name];
+    if(!d) return false;
+    var curCp = num(d.current_combat_power), bestCp = num(d.best_combat_power);
+    var curSc = num(d.current_lopec_score), bestSc = num(d.best_lopec_score);
+    if(curCp != null) c.cp = curCp;
+    if(bestCp != null) c.cpBest = bestCp;
+    if(curSc != null) c.score = curSc;
+    if(bestSc != null) c.scoreBest = bestSc;
+    if(d['class'] && !c.cls) c.cls = d['class'];
+    if(d.item_level && !c.ilv) c.ilv = d.item_level;
+    return true;
+  }
+
   function lopecScore(name){
     var target = 'https://www.lopec.kr/character/specPoint/' + encodeURIComponent(name);
     return fetch(JINA + target, {
@@ -1031,7 +1074,7 @@
                 return lopecScore(r.name).then(function(lp){
                   if(!lp) return;
                   if(lp.score != null) c.score = lp.score;
-                  if(lp.cp != null) c.cp = lp.cp;   // 로펙 기준 인게임 전투력
+                  if(lp.cp != null) c.cp = lp.cp;
                   if(lp.best != null) c.scoreLopecBest = lp.best;
                 }).catch(function(){});
               })
@@ -1062,7 +1105,7 @@
     setBusy(true);
     var targets = state.chars.slice();
     var i = 0, updated = 0, stop = false;
-    var chain = Promise.resolve();
+    var chain = fetchDash().catch(function(){});   // 대시보드 값 먼저 확보
 
     targets.forEach(function(c){
       chain = chain.then(function(){
@@ -1076,10 +1119,11 @@
           })
           .then(function(){ return sleep(80); })
           .then(function(){
+            if(applyDash(c)) return;   // 대시보드에 있으면 그 값이 정답
             return lopecScore(c.name).then(function(lp){
               if(!lp) return;
               if(lp.score != null) c.score = lp.score;
-              if(lp.cp != null) c.cp = lp.cp;   // 로펙 기준 인게임 전투력
+              if(lp.cp != null) c.cp = lp.cp;
               if(lp.best != null) c.scoreLopecBest = lp.best;
             }).catch(function(){});
           })
@@ -1159,17 +1203,19 @@
     $('list').style.display = 'none'; $('raidList').style.display = '';
   });
 
-  // 새로고침 = 파티 스냅샷을 다시 받아 화면을 갱신 (앱 코드는 그대로)
+  // 새로고침 = 파티 스냅샷 + 대시보드 전투력/로펙 점수를 다시 받아 화면 갱신
   $('btnReload').addEventListener('click', function(){
-    $('btnReload').disabled = true;
     var b = $('btnReload');
+    b.disabled = true;
     var label = b.textContent;
     b.textContent = '확인 중…';
-    fetchParty().then(function(){
+    Promise.all([fetchParty(), fetchDash()]).then(function(){
+      state.chars.forEach(function(c){ applyDash(c); });
+      saveState();
       render();
       b.textContent = label;
       b.disabled = false;
-      toast(partyData.updated ? '파티 정보 갱신 · ' + partyWhen() : '파티 정보 갱신', 'ok');
+      toast(partyData.updated ? '갱신 · 파티 ' + partyWhen() : '갱신 완료', 'ok');
     });
   });
 
@@ -1227,8 +1273,20 @@
   render();
   fetchParty().then(function(){ render(); });
 
-  // 1시간마다 파티 스냅샷을 조용히 다시 읽는다 (앱을 열어둔 동안)
-  setInterval(function(){ fetchParty().then(function(){ render(); }); }, 60 * 60 * 1000);
+  // 대시보드 전투력/로펙 점수를 읽어 채운다 (저장된 값보다 우선)
+  fetchDash().then(function(){
+    var n = 0;
+    state.chars.forEach(function(c){ if(applyDash(c)) n++; });
+    if(n){ saveState(); render(); }
+  });
+
+  // 1시간마다 파티 스냅샷과 대시보드 값을 조용히 다시 읽는다 (앱을 열어둔 동안)
+  setInterval(function(){
+    Promise.all([fetchParty(), fetchDash()]).then(function(){
+      state.chars.forEach(function(c){ applyDash(c); });
+      saveState(); render();
+    });
+  }, 60 * 60 * 1000);
   if(!apiKey()) setTimeout(openKeySheet, 500);
 })();
 </script>
