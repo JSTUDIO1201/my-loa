@@ -237,6 +237,7 @@
   <div class="tabs">
     <button id="tabChar" class="on">캐릭터</button>
     <button id="tabRaid">레이드 숙제</button>
+    <button id="tabUnset">파티 미지정</button>
   </div>
   <div class="hsum" id="sum"></div>
 </header>
@@ -244,6 +245,7 @@
 <div class="wrap">
   <div class="list" id="list"></div>
   <div class="list" id="raidList" style="display:none"></div>
+  <div class="list" id="unsetList" style="display:none"></div>
   <div class="empty" id="empty">
     아직 캐릭터가 없어요.<br>아래 <b>불러오기</b>를 누르면 시작합니다.
   </div>
@@ -312,6 +314,7 @@
   var K_KEY   = 'loa_key_v1';
   var K_KEY_OLD = ['loa_apikey_v4','loa_apikey_v3','loa_apikey_v2','loa_apikey'];
   var GOLD_CHAR_LIMIT = 6;   // 골드를 받는 캐릭터 수 (초과분은 귀속)
+  var UNSET_CHAR_LIMIT = 9;  // 파티 미지정 탭에서 볼 상위 캐릭터 수
 
   var $ = function(id){ return document.getElementById(id); };
 
@@ -816,8 +819,114 @@
       rbox.appendChild(note);
     }
 
+    /* 파티 미지정 탭 — 상위 9캐릭터 중 민코드 파티가 안 잡힌 레이드만 */
+    var ubox = $('unsetList');
+    ubox.innerHTML = '';
+    var top = chars.slice(0, UNSET_CHAR_LIMIT);
+    var anyUnset = false;
+    top.forEach(function(c){
+      var miss = raidsFor(c.ilv).filter(function(r){ return !partyEntry(c, r); });
+      if(!miss.length) return;
+      anyUnset = true;
+      ubox.appendChild(unsetCard(c, miss));
+    });
+    if(!anyUnset){
+      var ue = document.createElement('div');
+      ue.className = 'empty';
+      ue.innerHTML = '상위 ' + UNSET_CHAR_LIMIT + '캐릭터 모두 파티가 지정돼 있어요.';
+      ubox.appendChild(ue);
+    }else{
+      var un = document.createElement('div');
+      un.className = 'notice';
+      un.innerHTML = '로펙 점수 상위 <b>' + UNSET_CHAR_LIMIT + '캐릭터</b> 가운데 ' +
+        '민코드에 <b>파티가 아직 안 잡힌</b> 레이드만 모았어요. 파티가 채워지면 자동으로 사라집니다.';
+      ubox.appendChild(un);
+    }
+
     box.style.display = (currentTab === 'char') ? '' : 'none';
     rbox.style.display = (currentTab === 'raid') ? '' : 'none';
+    ubox.style.display = (currentTab === 'unset') ? '' : 'none';
+  }
+
+  // 파티가 지정되지 않은 레이드만 보여 주는 카드 (레이드 탭과 같은 모양)
+  function unsetCard(c, miss){
+    var card = document.createElement('div');
+    card.className = 'rcard';
+
+    var head = document.createElement('div');
+    head.className = 'rhead';
+    head.appendChild(avatar(c, true));
+
+    var mid = document.createElement('div');
+    mid.className = 'mid';
+    var nm = document.createElement('div');
+    nm.className = 'nm';
+    nm.appendChild(document.createTextNode(c.name));
+    var meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = [c.cls, c.ilv ? 'Lv ' + c.ilv : ''].filter(Boolean).join(' · ');
+    mid.appendChild(nm); mid.appendChild(meta);
+
+    var badge = document.createElement('div');
+    badge.className = 'rtot';
+    badge.innerHTML = '<span class="gline" style="color:#f0a53a">미지정 <b>' + miss.length + '</b></span>';
+
+    head.appendChild(mid);
+    head.appendChild(badge);
+    card.appendChild(head);
+
+    var grid = document.createElement('div');
+    grid.className = 'rgrid';
+    miss.forEach(function(r){
+      var s = slotOf(c, r);
+      grid.appendChild(unsetTile(c, r, s));
+    });
+    card.appendChild(grid);
+
+    return card;
+  }
+
+  function unsetTile(c, r, s){
+    var wrap = document.createElement('div');
+    wrap.className = 'rtile';
+
+    var tap = document.createElement('button');
+    tap.className = 'rtap' + (s.done ? ' on' : '');
+
+    var tick = document.createElement('div');
+    tick.className = 'rtick';
+    tick.textContent = '미지정';
+
+    var nm = document.createElement('div');
+    nm.className = 'rnm';
+    nm.textContent = r.name;
+
+    var rg = document.createElement('div');
+    rg.className = 'rg';
+    rg.textContent = fmt0(r.gold[0] + r.gold[1]) + 'G';
+
+    tap.appendChild(tick); tap.appendChild(nm); tap.appendChild(rg);
+    tap.addEventListener('click', function(){
+      s.done = !s.done;
+      saveState(); render();
+    });
+
+    var md = document.createElement('select');
+    md.className = 'rmode' + (s.mode === 'solo' ? ' solo' : (s.mode === 'party' ? ' party' : ''));
+    [['','솔로/공대'],['solo','솔로'],['party','공대']].forEach(function(o){
+      var op = document.createElement('option');
+      op.value = o[0]; op.textContent = o[1];
+      md.appendChild(op);
+    });
+    md.value = s.mode || '';
+    md.addEventListener('change', function(){
+      s.mode = md.value;
+      md.className = 'rmode' + (s.mode === 'solo' ? ' solo' : (s.mode === 'party' ? ' party' : ''));
+      saveState();
+    });
+
+    wrap.appendChild(tap); wrap.appendChild(md);
+    return wrap;
   }
 
   function avatar(c, small){
@@ -1199,8 +1308,18 @@
   });
   $('tabRaid').addEventListener('click', function(){
     currentTab = 'raid';
-    $('tabRaid').classList.add('on'); $('tabChar').classList.remove('on');
-    $('list').style.display = 'none'; $('raidList').style.display = '';
+    $('tabRaid').classList.add('on');
+    $('tabChar').classList.remove('on'); $('tabUnset').classList.remove('on');
+    $('list').style.display = 'none';
+    $('raidList').style.display = ''; $('unsetList').style.display = 'none';
+  });
+
+  $('tabUnset').addEventListener('click', function(){
+    currentTab = 'unset';
+    $('tabUnset').classList.add('on');
+    $('tabChar').classList.remove('on'); $('tabRaid').classList.remove('on');
+    $('list').style.display = 'none'; $('raidList').style.display = 'none';
+    $('unsetList').style.display = '';
   });
 
   // 새로고침 = 파티 스냅샷 + 대시보드 전투력/로펙 점수를 다시 받아 화면 갱신
