@@ -65,6 +65,7 @@
   .hsum .gline i{font-style:normal;color:#5f5c75;font-size:10px}
   .hsum .gline.free b.earn{color:var(--gold2)}
   .hsum .gline.bound b.earn{color:#b9c0d4}
+  .hsum .psnap{font-size:9.5px;color:#5f5c75;font-variant-numeric:tabular-nums}
   .hsum .gline.free{color:#a08b5c}
   .hsum .gline.bound{color:#7d8398}
 
@@ -554,12 +555,28 @@
   }
 
   /* 골드 순위: 로펙 점수 상위 6명까지 거래 골드를 받는다. */
+  // 2026-12-23(수) 로아 골드 수급 변경:
+  //   이전 — 상위 6캐릭터만 골드를 받고, 나머지는 받지 못함
+  //   이후 — 모든 캐릭터가 골드를 받되, 상위 6캐릭터만 유통+귀속으로 나뉘고
+  //          나머지 캐릭터는 어떤 레이드든 전액 귀속으로 들어온다.
+  var GOLD_ALL_FROM = '2026-12-23';   // 이 날짜(포함)부터 새 규칙
+
+  function isAllGoldEra(){
+    var now = new Date();
+    var kst = new Date(now.getTime() + (now.getTimezoneOffset() + 540) * 60000);
+    var y = kst.getFullYear();
+    var m = pad(kst.getMonth() + 1);
+    var d = pad(kst.getDate());
+    return (y + '-' + m + '-' + d) >= GOLD_ALL_FROM;
+  }
+
   function rankGold(){
     var ordered = sortedByLopec();
     ordered.forEach(function(c, i){
       c.goldRank = (i < GOLD_CHAR_LIMIT && c.score != null) ? (i + 1) : 0;
     });
   }
+  // 상위 6캐릭터만 유통/귀속 분리 대상. 나머지는 전액 귀속.
   function getsTradeGold(c){ return (c.goldRank || 0) > 0; }
 
   function syncWeek(c){
@@ -583,11 +600,15 @@
     return s;
   }
 
-  /* 실제 골드 계산 — 골드 순위 밖이면 전부 귀속 */
+  /* 실제 골드 계산
+     - 2026-12-22 까지: 상위 6캐릭터만 골드를 받는다. 나머지는 0.
+     - 2026-12-23 부터: 누구나 받는다. 상위 6캐릭터만 유통/귀속 분리,
+       나머지 캐릭터는 레이드가 유통 100%여도 전액 귀속으로 계산한다. */
   function raidGold(c, raid){
     var free = raid.gold[0], bound = raid.gold[1];
-    if(!getsTradeGold(c)) return [0, free + bound];
-    return [free, bound];
+    if(getsTradeGold(c)) return [free, bound];
+    if(isAllGoldEra()) return [0, free + bound];   // 받긴 하지만 전부 귀속
+    return [0, 0];                                  // 아직 골드를 못 받음
   }
 
   /* ---------- 민코드 파티 배정 ----------
@@ -616,12 +637,15 @@
     assign: PARTY_INLINE.assign || {}
   };
 
+  // 저장소에 올라온 최신 스냅샷을 우선 읽는다(서버가 1시간마다 갱신).
+  // party.txt 가 없거나 깨졌으면 앱에 내장된 스냅샷을 그대로 쓴다.
   function fetchParty(){
-    return fetch('./party.json?t=' + Date.now(), { cache:'no-store' })
+    return fetch('./party.txt?t=' + Date.now(), { cache:'no-store' })
       .then(function(res){
         if(!res.ok) throw new Error('PARTY ' + res.status);
-        return res.json();
+        return res.text();
       })
+      .then(function(txt){ return JSON.parse(txt); })
       .then(function(o){
         if(o && o.assign && typeof o.assign === 'object'){
           partyData.updated = o.updated || null;
@@ -685,7 +709,8 @@
     }
 
     sum.innerHTML =
-      '<span>레이드 <b>' + t.done + '／' + t.total + '</b></span>' +
+      '<span>레이드 <b>' + t.done + '／' + t.total + '</b>' +
+        (partyData.updated ? '<span class="psnap">파티 ' + partyWhen() + '</span>' : '') + '</span>' +
       ratioSpan('free', '유통', t.earnF, t.allF) +
       ratioSpan('bound', '귀속', t.earnB, t.allB);
   }
@@ -718,8 +743,9 @@
       withRaids.forEach(function(c){ rbox.appendChild(raidCard(c)); });
       var note = document.createElement('div');
       note.className = 'notice';
-      note.innerHTML = '골드는 <b>수급 / 전체</b>로 표시합니다. 로펙 점수 상위 <b>' + GOLD_CHAR_LIMIT +
-        '캐릭터</b>만 거래 골드를 받고, 나머지는 전부 <b>귀속 골드</b>로 잡혀요. 레이드 칸을 눌러 체크하세요.';
+      note.innerHTML = '골드는 <b>수급 / 수급 가능 전체</b>로 유통과 귀속을 따로 표시합니다. ' +
+        '로펙 점수 상위 <b>' + GOLD_CHAR_LIMIT + '캐릭터</b>만 유통·귀속이 나뉘고, 나머지는 전액 <b>귀속</b>이에요. ' +
+        '<b>12/23</b>부터는 모든 캐릭터가 골드를 받습니다. 레이드 칸을 눌러 체크하세요.';
       rbox.appendChild(note);
     }
 
@@ -1104,21 +1130,27 @@
     $('list').style.display = 'none'; $('raidList').style.display = '';
   });
 
+  // 새로고침 = 파티 스냅샷을 다시 받아 화면을 갱신 (앱 코드는 그대로)
   $('btnReload').addEventListener('click', function(){
-    toast('새 버전 받는 중…');
-    var go = function(){
-      // 캐시를 비우고 주소에 표식을 붙여 확실히 새로 받는다
-      var u = location.origin + location.pathname + '?v=' + Date.now();
-      location.replace(u);
-    };
-    if(window.caches && caches.keys){
-      caches.keys().then(function(keys){
-        return Promise.all(keys.map(function(k){ return caches.delete(k); }));
-      }).then(go).catch(go);
-    }else{
-      go();
-    }
+    $('btnReload').disabled = true;
+    var b = $('btnReload');
+    var label = b.textContent;
+    b.textContent = '확인 중…';
+    fetchParty().then(function(){
+      render();
+      b.textContent = label;
+      b.disabled = false;
+      toast(partyData.updated ? '파티 정보 갱신 · ' + partyWhen() : '파티 정보 갱신', 'ok');
+    });
   });
+
+  function partyWhen(){
+    if(!partyData.updated) return '';
+    var d = new Date(partyData.updated);
+    if(isNaN(d)) return '';
+    return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' +
+           pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
 
   $('btnLoad').addEventListener('click', openNameSheet);
   $('btnRefresh').addEventListener('click', refreshAll);
@@ -1165,6 +1197,9 @@
   loadState();
   render();
   fetchParty().then(function(){ render(); });
+
+  // 1시간마다 파티 스냅샷을 조용히 다시 읽는다 (앱을 열어둔 동안)
+  setInterval(function(){ fetchParty().then(function(){ render(); }); }, 60 * 60 * 1000);
   if(!apiKey()) setTimeout(openKeySheet, 500);
 })();
 </script>
