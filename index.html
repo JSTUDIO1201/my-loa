@@ -1305,7 +1305,9 @@
   /* ---------- 이벤트 ---------- */
   $('tabChar').addEventListener('click', function(){
     currentTab = 'char';
-    $('tabChar').classList.add('on'); $('tabRaid').classList.remove('on');
+    $('tabChar').classList.add('on');
+    $('tabRaid').classList.remove('on'); $('tabUnset').classList.remove('on');
+    $('unsetList').style.display = 'none';
     $('list').style.display = ''; $('raidList').style.display = 'none';
   });
   $('tabRaid').addEventListener('click', function(){
