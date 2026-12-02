@@ -305,7 +305,10 @@
 
   var LOA  = 'https://developer-lostark.game.onstove.com';
   var JINA = 'https://r.jina.ai/';
-  var K_STATE = 'loa_state_v2';
+  // v3: cpBest 는 '로펙 기준 인게임 전투력' 만 담는다.
+  // v1/v2 시절 cpBest 는 공식 API CombatPower(로펙 화면 값과 다름)로 채워졌으므로
+  // 그 최고 기록은 신뢰할 수 없어 버리고, 앞으로 로펙 값으로 다시 쌓는다.
+  var K_STATE = 'loa_state_v3';
   var K_KEY   = 'loa_key_v1';
   var K_KEY_OLD = ['loa_apikey_v4','loa_apikey_v3','loa_apikey_v2','loa_apikey'];
   var GOLD_CHAR_LIMIT = 6;   // 골드를 받는 캐릭터 수 (초과분은 귀속)
@@ -436,14 +439,26 @@
 
   function loadState(){
     var raw = storeGet(K_STATE);
-    if(!raw){ // 이전 저장 키에서 옮겨 온다
-      raw = storeGet('loa_state_v1');
-    }
     if(raw){
       try{
         var o = JSON.parse(raw);
         if(o && Array.isArray(o.chars)) state.chars = o.chars;
       }catch(e){}
+    }else{
+      // v2/v1 에서 한 번만 옮겨온다. 전투력은 출처가 달라 못 믿으니 비운다.
+      var old = storeGet('loa_state_v2') || storeGet('loa_state_v1');
+      if(old){
+        try{
+          var p = JSON.parse(old);
+          if(p && Array.isArray(p.chars)){
+            state.chars = p.chars.map(function(c){
+              c.cp = null; c.cpBest = null;        // 로펙 기준으로 다시 채운다
+              return c;
+            });
+            toast('전투력은 로펙 기준으로 다시 받아옵니다', 'ok');
+          }
+        }catch(e){}
+      }
     }
     var k = storeGet(K_KEY);
     if(!k){
@@ -497,6 +512,9 @@
       if(mScore) out.score = num(mScore[1]);
       var mCp = html.match(/<dt>\s*인게임\s*전투력\s*<\/dt>\s*<dd[^>]*>\s*([\d,\.]+)/);
       if(mCp) out.cp = num(mCp[1]);
+      // 로펙이 기록해 둔 '달성 최고 점수' — 앱의 최고 기록보다 정확하다
+      var mBest = html.match(/달성\s*최고\s*점수[\s\S]{0,200}?([0-9][0-9,]*\.[0-9]{2})/);
+      if(mBest) out.best = num(mBest[1]);
       if(out.score == null && out.cp == null) return null;
       return out;
     });
@@ -523,7 +541,7 @@
     if(!c){
       c = {
         name:name, cls:'', ilv:null, img:'',
-        cp:null, cpBest:null, score:null, scoreBest:null,
+        cp:null, cpBest:null, score:null, scoreBest:null, cpLopecBest:null, scoreLopecBest:null,
         fav:false, order:state.chars.length, goldRank:0,
         raids:{}, week:''
       };
@@ -536,19 +554,25 @@
   }
   function recordBest(c){
     var up = 0;
+    if(c.cpLopecBest != null && (c.cpBest == null || c.cpLopecBest > c.cpBest)){ c.cpBest = c.cpLopecBest; up++; }
     if(c.cp != null && (c.cpBest == null || c.cp > c.cpBest)){ c.cpBest = c.cp; up++; }
+    if(c.scoreLopecBest != null && (c.scoreBest == null || c.scoreLopecBest > c.scoreBest)){ c.scoreBest = c.scoreLopecBest; up++; }
     if(c.score != null && (c.scoreBest == null || c.score > c.scoreBest)){ c.scoreBest = c.score; up++; }
     return up;
   }
 
   /* 정렬: 로펙 점수 내림차순. 점수 없으면 맨 뒤. */
+  // 정렬과 골드 순위 모두 '최고 기록' 기준 (사용자가 보는 숫자가 최고점이므로)
+  function bestScoreOf(c){
+    if(c.scoreBest != null) return c.scoreBest;
+    return (c.score == null ? -1 : c.score);
+  }
   function sortedByLopec(){
     return state.chars.slice().sort(function(a, b){
-      var x = (a.score == null ? -1 : a.score);
-      var y = (b.score == null ? -1 : b.score);
+      var x = bestScoreOf(a), y = bestScoreOf(b);
       if(y !== x) return y - x;
-      var cpx = (a.cp == null ? -1 : a.cp);
-      var cpy = (b.cp == null ? -1 : b.cp);
+      var cpx = (a.cpBest != null ? a.cpBest : (a.cp == null ? -1 : a.cp));
+      var cpy = (b.cpBest != null ? b.cpBest : (b.cp == null ? -1 : b.cp));
       if(cpy !== cpx) return cpy - cpx;
       return (a.order || 0) - (b.order || 0);
     });
@@ -573,7 +597,7 @@
   function rankGold(){
     var ordered = sortedByLopec();
     ordered.forEach(function(c, i){
-      c.goldRank = (i < GOLD_CHAR_LIMIT && c.score != null) ? (i + 1) : 0;
+      c.goldRank = (i < GOLD_CHAR_LIMIT && bestScoreOf(c) > 0) ? (i + 1) : 0;
     });
   }
   // 상위 6캐릭터만 유통/귀속 분리 대상. 나머지는 전액 귀속.
@@ -818,18 +842,21 @@
     return el;
   }
 
+  // 최고 기록을 크게, 지금 값을 작게 — 사용자가 원하는 건 역대 최고점이다.
   function numBox(label, now, best, color){
+    var shown = (best != null) ? best : now;   // 아직 최고가 없으면 현재값을 크게
     var d = document.createElement('div');
-    d.className = 'num' + (now == null ? ' off' : '');
+    d.className = 'num' + (shown == null ? ' off' : '');
     var l = document.createElement('div');
     l.className = 'lb'; l.textContent = label; l.style.color = color;
     var v = document.createElement('div');
     v.className = 'v';
-    v.textContent = now == null ? '—' : fmt2(now);
+    v.textContent = shown == null ? '—' : fmt2(shown);
     d.appendChild(l); d.appendChild(v);
-    if(best != null){
+    if(best != null && now != null){
       var b = document.createElement('div');
-      b.className = 'b'; b.textContent = '최고 ' + fmt2(best);
+      b.className = 'b';
+      b.textContent = '지금 ' + fmt2(now);
       d.appendChild(b);
     }
     return d;
@@ -1005,6 +1032,7 @@
                   if(!lp) return;
                   if(lp.score != null) c.score = lp.score;
                   if(lp.cp != null) c.cp = lp.cp;   // 로펙 기준 인게임 전투력
+                  if(lp.best != null) c.scoreLopecBest = lp.best;
                 }).catch(function(){});
               })
               .then(function(){
@@ -1052,6 +1080,7 @@
               if(!lp) return;
               if(lp.score != null) c.score = lp.score;
               if(lp.cp != null) c.cp = lp.cp;   // 로펙 기준 인게임 전투력
+              if(lp.best != null) c.scoreLopecBest = lp.best;
             }).catch(function(){});
           })
           .then(function(){
