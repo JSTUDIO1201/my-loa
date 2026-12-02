@@ -59,6 +59,10 @@
   .hsum{padding:8px 0 0;font-size:11.5px;color:var(--dim);
         display:flex;gap:9px;align-items:center;flex-wrap:wrap;max-width:620px;margin:0 auto}
   .hsum b{font-variant-numeric:tabular-nums;font-weight:700}
+  .hsum .gline{display:inline-flex;align-items:baseline;gap:4px;margin-left:2px;
+               font-variant-numeric:tabular-nums}
+  .hsum .gline b.earn{color:var(--gold2);font-size:12.5px}
+  .hsum .gline i{font-style:normal;color:#5f5c75;font-size:10px}
 
   .list{padding-top:11px}
 
@@ -105,18 +109,46 @@
   .rtot{font-size:10.5px;font-weight:700;color:var(--gold);
         font-variant-numeric:tabular-nums;text-align:right;line-height:1.35}
 
-  .rrow{display:flex;align-items:center;gap:9px;padding:9px 12px;
-        border-bottom:1px solid rgba(42,42,56,.5)}
-  .rrow:last-child{border-bottom:none}
-  .box{flex:0 0 auto;width:22px;height:22px;border-radius:6px;
-       border:1.6px solid #3a3850;background:var(--card2);
-       display:flex;align-items:center;justify-content:center;
-       font-size:12px;color:transparent}
-  .box.on{background:var(--ok);border-color:var(--ok);color:#0d1b14}
-  .rinfo{flex:1;min-width:0}
-  .rname{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .rrow.done .rname{color:#6d6a83;text-decoration:line-through}
-  .rmeta{display:flex;align-items:center;gap:5px;margin-top:4px;flex-wrap:wrap}
+  /* ---- 가로 레이드 타일 ---- */
+  .rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:9px 10px 10px}
+  .rtile{display:flex;flex-direction:column;gap:5px}
+  .rtap{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:3px;min-height:60px;padding:7px 3px;border-radius:11px;
+    border:1.6px solid #35334a;background:#1d1d29;color:#7d7a92;
+    font-family:inherit;text-align:center;line-height:1.25;
+  }
+  .rtap .rtick{
+    font-size:11px;font-weight:800;color:#4b4862;
+  }
+  .rtap .rnm{font-size:10.5px;font-weight:800;letter-spacing:-.3px;word-break:keep-all}
+  .rtap .rg{font-size:9px;font-weight:700;font-variant-numeric:tabular-nums;
+            color:#5f5c75;letter-spacing:-.2px}
+  .rtap.on{
+    border-color:var(--gold);
+    background:linear-gradient(160deg,rgba(232,189,111,.22),rgba(232,189,111,.09));
+    color:#ffe6b4;
+  }
+  .rtap.on .rtick{color:var(--gold2)}
+  .rtap.on .rnm{color:#fff2d4}
+  .rtap.on .rg{color:var(--gold2)}
+  .rtap.boundOnly.on{
+    border-color:#6d7488;
+    background:linear-gradient(160deg,rgba(127,133,152,.26),rgba(127,133,152,.1));
+    color:#cdd2e2;
+  }
+  .rtap.boundOnly.on .rtick{color:#cdd2e2}
+  .rtap.boundOnly.on .rnm{color:#e4e8f4}
+  .rtap.boundOnly.on .rg{color:#a9afc2}
+
+  .rmode{
+    background:var(--card2);border:1px solid var(--line);
+    color:#7a7790;border-radius:8px;font-family:inherit;font-size:10px;
+    font-weight:700;padding:5px 2px;text-align:center;width:100%;
+    -webkit-appearance:none;appearance:none;
+  }
+  .rmode.solo{color:var(--free);border-color:rgba(247,215,154,.4)}
+  .rmode.party{color:#a99cf5;border-color:rgba(169,156,245,.4)}
 
   /* 골드 칩 — 유통/귀속을 색과 배경으로 구분 */
   .chip{font-size:9.5px;font-weight:700;padding:1.5px 5px;border-radius:5px;
@@ -127,14 +159,9 @@
   .chip.bound2{color:#8d93a8;background:transparent;
                border:1px dashed rgba(127,133,152,.45);font-size:9px}
 
-  .md{flex:0 0 auto;background:var(--card2);border:1px solid var(--line);
-      color:#7a7790;border-radius:6px;font-family:inherit;font-size:10.5px;
-      font-weight:700;padding:4px 2px;width:52px;text-align:center;
-      -webkit-appearance:none;appearance:none}
-  .md.solo{color:var(--free);border-color:rgba(247,215,154,.4)}
-  .md.party{color:#a99cf5;border-color:rgba(169,156,245,.4)}
-  .rfoot{padding:7px 12px;text-align:right;font-size:10.5px;color:var(--dim);
-         background:#131320;font-variant-numeric:tabular-nums}
+  .rfoot{padding:8px 11px;text-align:right;font-size:10.5px;color:var(--dim);
+         background:#131320;border-top:1px solid rgba(42,42,56,.7);
+         font-variant-numeric:tabular-nums}
 
   .notice{padding:10px 12px;font-size:10.5px;color:#7a7790;line-height:1.6;
           background:#131320;border-top:1px solid var(--line)}
@@ -536,35 +563,46 @@
   }
 
   /* ---------- 헤더 ---------- */
-  function renderHeader(){
-    var wk = weekKey();
-    var p = wk.split('-');
-    $('wk').textContent = Number(p[1]) + '/' + Number(p[2]) + ' 주';
-
-    var free = 0, bound = 0, done = 0, total = 0;
+  function goldTotals(){
+    var earnF=0, earnB=0, earnAll=0, allAll=0, done=0, total=0;
     state.chars.forEach(function(c){
       var raids = raidsFor(c.ilv);
       if(!raids.length) return;
       total += raids.length;
       raids.forEach(function(r){
+        var full = r.gold[0] + r.gold[1];
+        allAll += full;
         var s = slotOf(c, r);
         if(s.done){
           done++;
           var g = raidGold(c, r);
-          free += g[0]; bound += g[1];
+          earnF += g[0]; earnB += g[1]; earnAll += full;
         }
       });
     });
+    return { earnF:earnF, earnB:earnB, earnAll:earnAll, allAll:allAll, done:done, total:total };
+  }
 
+  function renderHeader(){
+    var wk = weekKey();
+    var p = wk.split('-');
+    $('wk').textContent = Number(p[1]) + '/' + Number(p[2]) + ' 주';
+
+    var t = goldTotals();
     var sum = $('sum');
-    if(!total){
+
+    if(!t.total){
       sum.innerHTML = '<span>캐릭터를 불러오면 이번 주 골드가 여기 보입니다</span>';
       return;
     }
+
+    var pct = t.allAll ? Math.round(t.earnAll / t.allAll * 100) : 0;
     sum.innerHTML =
-      '<span>레이드 <b>' + done + '／' + total + '</b></span>' +
-      '<span class="chip free">거래 ' + fmt0(free) + 'G</span>' +
-      '<span class="chip bound">귀속 ' + fmt0(bound) + 'G</span>';
+      '<span>레이드 <b>' + t.done + '／' + t.total + '</b></span>' +
+      '<span class="gline">수급 <b class="earn">' + fmt0(t.earnAll) + 'G</b>' +
+        '<i>/ ' + fmt0(t.allAll) + 'G</i></span>' +
+      '<span class="chip free">거래 ' + fmt0(t.earnF) + 'G</span>' +
+      '<span class="chip bound">귀속 ' + fmt0(t.earnB) + 'G</span>';
   }
 
   /* ---------- 캐릭터 탭 ---------- */
@@ -595,8 +633,8 @@
       withRaids.forEach(function(c){ rbox.appendChild(raidCard(c)); });
       var note = document.createElement('div');
       note.className = 'notice';
-      note.innerHTML = '거래 골드는 로펙 점수 상위 <b>' + GOLD_CHAR_LIMIT +
-        '캐릭터</b>까지만 잡힙니다. 그 밖의 캐릭터는 전부 <b>귀속 골드</b>로 계산해요.';
+      note.innerHTML = '골드는 <b>수급 / 전체</b>로 표시합니다. 로펙 점수 상위 <b>' + GOLD_CHAR_LIMIT +
+        '캐릭터</b>만 거래 골드를 받고, 나머지는 전부 <b>귀속 골드</b>로 잡혀요. 레이드 칸을 눌러 체크하세요.';
       rbox.appendChild(note);
     }
 
@@ -699,7 +737,12 @@
     mid.className = 'mid';
     var nm = document.createElement('div');
     nm.className = 'nm';
-    nm.textContent = c.name;
+    if(c.fav){
+      var st = document.createElement('span');
+      st.className = 'star'; st.textContent = '★';
+      nm.appendChild(st);
+    }
+    nm.appendChild(document.createTextNode(c.name));
     var meta = document.createElement('div');
     meta.className = 'meta';
     meta.textContent = [c.cls, c.ilv ? 'Lv ' + c.ilv : ''].filter(Boolean).join(' · ');
@@ -710,65 +753,70 @@
 
     head.appendChild(mid);
     head.appendChild(tot);
+    card.appendChild(head);
 
     var raids = raidsFor(c.ilv);
-    var sumF = 0, sumB = 0;
+    var sumF = 0, sumB = 0, allG = 0;
 
+    var grid = document.createElement('div');
+    grid.className = 'rgrid';
     raids.forEach(function(r){
       var s = slotOf(c, r);
       var g = raidGold(c, r);
+      allG += r.gold[0] + r.gold[1];
       if(s.done){ sumF += g[0]; sumB += g[1]; }
-      card.appendChild(raidRow(c, r, s, g));
+      grid.appendChild(raidTile(c, r, s, g));
     });
+    card.appendChild(grid);
 
-    tot.innerHTML = (sumF + sumB)
-      ? fmt0(sumF) + 'G<br><span style="color:var(--bound)">귀속 ' + fmt0(sumB) + '</span>'
-      : '<span style="color:#5a576e;font-weight:600">' + (getsTradeGold(c) ? '거래 골드' : '귀속 전용') + '</span>';
+    var foot = document.createElement('div');
+    foot.className = 'rfoot';
+    if(sumF + sumB){
+      foot.innerHTML = '수급 <b style="color:var(--gold2)">' + fmt0(sumF + sumB) + 'G</b>' +
+        '<i style="color:#5f5c75;font-style:normal"> / ' + fmt0(allG) + 'G</i>' +
+        (sumB ? '<span class="chip bound" style="margin-left:6px">귀속 ' + fmt0(sumB) + '</span>' : '');
+    }else{
+      foot.innerHTML = '<i style="color:#5a576e;font-style:normal">' +
+        (getsTradeGold(c) ? '거래 골드 캐릭터' : '전부 귀속 골드') +
+        ' · <b style="color:#8d8aa0">' + fmt0(allG) + 'G</b></i>';
+    }
+    card.appendChild(foot);
 
-    card.insertBefore(head, card.firstChild);
     return card;
   }
 
-  function raidRow(c, r, s, g){
-    var row = document.createElement('div');
-    row.className = 'rrow' + (s.done ? ' done' : '');
+  function raidTile(c, r, s, g){
+    var wrap = document.createElement('div');
+    wrap.className = 'rtile';
 
-    var box = document.createElement('div');
-    box.className = 'box' + (s.done ? ' on' : '');
-    box.textContent = '✓';
-    box.addEventListener('click', function(ev){
-      ev.stopPropagation();
+    var tap = document.createElement('button');
+    tap.className = 'rtap' + (s.done ? ' on' : '') + (getsTradeGold(c) ? '' : ' boundOnly');
+
+    var tick = document.createElement('div');
+    tick.className = 'rtick';
+    tick.textContent = s.done ? '✓ 완료' : '○ 미완';
+
+    var nm = document.createElement('div');
+    nm.className = 'rnm';
+    nm.textContent = r.name;
+
+    var rg = document.createElement('div');
+    rg.className = 'rg';
+    rg.textContent = fmt0(r.gold[0] + r.gold[1]) + 'G';
+
+    tap.appendChild(tick);
+    tap.appendChild(nm);
+    tap.appendChild(rg);
+
+    tap.addEventListener('click', function(){
       s.done = !s.done;
       saveState();
       render();
     });
 
-    var info = document.createElement('div');
-    info.className = 'rinfo';
-    var nm = document.createElement('div');
-    nm.className = 'rname';
-    nm.textContent = r.name;
-
-    var mt = document.createElement('div');
-    mt.className = 'rmeta';
-    if(g[0] > 0){
-      var cf = document.createElement('span');
-      cf.className = 'chip free';
-      cf.textContent = '거래 ' + fmt0(g[0]);
-      mt.appendChild(cf);
-    }
-    if(g[1] > 0){
-      var cb = document.createElement('span');
-      cb.className = getsTradeGold(c) ? 'chip bound' : 'chip bound2';
-      cb.textContent = (getsTradeGold(c) ? '귀속 ' : '귀속 ') + fmt0(g[1]);
-      mt.appendChild(cb);
-    }
-    info.appendChild(nm);
-    info.appendChild(mt);
-
     var md = document.createElement('select');
-    md.className = 'md' + (s.mode === 'solo' ? ' solo' : (s.mode === 'party' ? ' party' : ''));
-    [['','—'],['solo','솔로'],['party','공대']].forEach(function(o){
+    md.className = 'rmode' + (s.mode === 'solo' ? ' solo' : (s.mode === 'party' ? ' party' : ''));
+    [['','솔로/공대'],['solo','솔로'],['party','공대']].forEach(function(o){
       var op = document.createElement('option');
       op.value = o[0]; op.textContent = o[1];
       md.appendChild(op);
@@ -776,14 +824,13 @@
     md.value = s.mode || '';
     md.addEventListener('change', function(){
       s.mode = md.value;
-      md.className = 'md' + (s.mode === 'solo' ? ' solo' : (s.mode === 'party' ? ' party' : ''));
+      md.className = 'rmode' + (s.mode === 'solo' ? ' solo' : (s.mode === 'party' ? ' party' : ''));
       saveState();
     });
 
-    row.appendChild(box);
-    row.appendChild(info);
-    row.appendChild(md);
-    return row;
+    wrap.appendChild(tap);
+    wrap.appendChild(md);
+    return wrap;
   }
 
   /* ---------- 불러오기 / 갱신 ---------- */
