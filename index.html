@@ -15,7 +15,8 @@
     --bg:#101018; --card:#181822; --card2:#21212d; --line:#2a2a38;
     --txt:#edeaf5; --dim:#8d8aa0;
     --gold:#e8bd6f; --gold2:#f7d79a; --violet:#8b7cf6;
-    --free:#f7d79a; --bound:#767b94;
+    --free:#f7d79a; --bound:#7f8598;
+    --freeBg:rgba(247,215,154,.13); --boundBg:rgba(127,133,152,.15);
     --ok:#4fc48a; --err:#e2607a;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -24,55 +25,84 @@
     background:var(--bg);color:var(--txt);
     font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
     font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%;
-    padding:0 0 calc(78px + env(safe-area-inset-bottom));
+    padding:0 0 calc(76px + env(safe-area-inset-bottom));
   }
   .wrap{max-width:620px;margin:0 auto;padding:0 13px}
 
   header{
     position:sticky;top:0;z-index:20;
-    background:rgba(16,16,24,.94);
+    background:rgba(16,16,24,.95);
     backdrop-filter:saturate(180%) blur(14px);
     -webkit-backdrop-filter:saturate(180%) blur(14px);
     border-bottom:1px solid var(--line);
-    padding:calc(10px + env(safe-area-inset-top)) 13px 10px;
+    padding:calc(8px + env(safe-area-inset-top)) 13px 0;
   }
-  .hrow{display:flex;align-items:baseline;gap:8px;max-width:620px;margin:0 auto}
-  .hrow h1{font-size:17px;margin:0;letter-spacing:-.4px;font-weight:800}
+  .hrow{display:flex;align-items:baseline;gap:8px;max-width:620px;margin:0 auto;padding-bottom:8px}
+  .hrow h1{font-size:16.5px;margin:0;letter-spacing:-.4px;font-weight:800}
   .hrow .wk{font-size:11px;color:var(--dim);margin-left:auto;font-variant-numeric:tabular-nums}
-  .hsum{margin:5px auto 0;font-size:11.5px;color:var(--dim);
-        display:flex;gap:9px;align-items:center;flex-wrap:wrap;max-width:620px}
-  .hsum b{color:var(--gold);font-variant-numeric:tabular-nums;font-weight:700}
-  .hsum .sep{color:#3a3850}
+
+  .tabs{display:flex;gap:0;max-width:620px;margin:0 auto}
+  .tabs button{
+    flex:1;background:none;border:none;font-family:inherit;
+    font-size:13px;font-weight:700;color:#6d6a83;
+    padding:9px 4px 10px;border-bottom:2px solid transparent;
+    position:relative;top:1px;
+  }
+  .tabs button.on{color:var(--txt);border-bottom-color:var(--gold)}
+
+  .hsum{padding:8px 0 0;font-size:11.5px;color:var(--dim);
+        display:flex;gap:9px;align-items:center;flex-wrap:wrap;max-width:620px;margin:0 auto}
+  .hsum b{font-variant-numeric:tabular-nums;font-weight:700}
 
   .list{padding-top:11px}
-  .ch{background:var(--card);border:1px solid var(--line);border-radius:15px;
-      margin-bottom:9px;overflow:hidden}
-  .ch.fav{border-color:rgba(232,189,111,.38)}
 
-  .chead{display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer}
-  .av{flex:0 0 auto;width:42px;height:42px;border-radius:11px;overflow:hidden;
+  /* ============ 캐릭터 탭 ============ */
+  .ch{background:var(--card);border:1px solid var(--line);border-radius:14px;
+      margin-bottom:8px;overflow:hidden;display:flex;align-items:center;gap:10px;
+      padding:10px 12px}
+  .ch.fav{border-color:rgba(232,189,111,.4)}
+  .av{flex:0 0 auto;width:44px;height:44px;border-radius:11px;overflow:hidden;
       background:var(--card2);display:flex;align-items:center;justify-content:center;
-      font-size:15px;font-weight:800;color:#4d4a63}
+      font-size:15px;font-weight:800;color:#4d4a63;position:relative}
   .av img{width:100%;height:100%;object-fit:cover;display:block}
+  .cls{position:absolute;left:-2px;bottom:-2px;width:19px;height:19px;
+       border-radius:50%;background:#0d0d14;border:1px solid var(--line);
+       display:flex;align-items:center;justify-content:center}
+  .cls svg{width:12px;height:12px;display:block}
+
   .mid{flex:1;min-width:0}
-  .nm{font-weight:800;font-size:14.5px;letter-spacing:-.2px;
-      overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .meta{font-size:11px;color:var(--dim);margin-top:1px;
+  .nm{font-weight:800;font-size:14px;letter-spacing:-.2px;
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+      display:flex;align-items:center;gap:5px}
+  .nm .star{color:var(--gold);font-size:11px}
+  .meta{font-size:10.5px;color:var(--dim);margin-top:1px;
         overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-  .nums{display:flex;gap:13px;flex:0 0 auto}
+  .nums{display:flex;gap:12px;flex:0 0 auto}
   .num{text-align:right}
-  .num .lb{font-size:8.5px;letter-spacing:.4px;color:#6d6a83;font-weight:700}
-  .num .v{font-size:13.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
-  .num .b{font-size:9.5px;color:var(--gold);font-variant-numeric:tabular-nums;margin-top:-1px}
+  .num .lb{font-size:8px;letter-spacing:.4px;color:#6d6a83;font-weight:700}
+  .num .v{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+  .num .b{font-size:9px;color:var(--gold);font-variant-numeric:tabular-nums;margin-top:-1px}
   .num.off .v{color:#45425c;font-size:11px;font-weight:600}
 
-  .raids{display:none;border-top:1px solid var(--line);background:#15151f}
-  .ch.open .raids{display:block}
+  /* ============ 레이드 탭 ============ */
+  .rcard{background:var(--card);border:1px solid var(--line);border-radius:14px;
+         margin-bottom:9px;overflow:hidden}
+  .rhead{display:flex;align-items:center;gap:9px;padding:10px 12px;
+         border-bottom:1px solid var(--line)}
+  .rhead .av{width:32px;height:32px;border-radius:9px;font-size:12px}
+  .rhead .cls{width:16px;height:16px}
+  .rhead .cls svg{width:10px;height:10px}
+  .rhead .mid{flex:1;min-width:0}
+  .rhead .nm{font-size:13px}
+  .rhead .meta{font-size:10px}
+  .rtot{font-size:10.5px;font-weight:700;color:var(--gold);
+        font-variant-numeric:tabular-nums;text-align:right;line-height:1.35}
+
   .rrow{display:flex;align-items:center;gap:9px;padding:9px 12px;
         border-bottom:1px solid rgba(42,42,56,.5)}
   .rrow:last-child{border-bottom:none}
-  .box{flex:0 0 auto;width:21px;height:21px;border-radius:6px;
+  .box{flex:0 0 auto;width:22px;height:22px;border-radius:6px;
        border:1.6px solid #3a3850;background:var(--card2);
        display:flex;align-items:center;justify-content:center;
        font-size:12px;color:transparent}
@@ -80,20 +110,29 @@
   .rinfo{flex:1;min-width:0}
   .rname{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rrow.done .rname{color:#6d6a83;text-decoration:line-through}
-  .rmeta{display:flex;align-items:center;gap:5px;margin-top:3px}
-  .gbar2{flex:0 0 auto;height:4px;width:40px;border-radius:2px;overflow:hidden;display:flex;background:#26263a}
-  .gbar2 i{display:block;height:100%}
-  .gt{font-size:10px;color:#7a7790;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .gt .f{color:var(--free)}
-  .gt .b{color:var(--bound)}
+  .rmeta{display:flex;align-items:center;gap:5px;margin-top:4px;flex-wrap:wrap}
+
+  /* 골드 칩 — 유통/귀속을 색과 배경으로 구분 */
+  .chip{font-size:9.5px;font-weight:700;padding:1.5px 5px;border-radius:5px;
+        font-variant-numeric:tabular-nums;line-height:1.4;white-space:nowrap}
+  .chip.free{color:#2a1e00;background:var(--free)}
+  .chip.bound{color:#c9cede;background:var(--boundBg);
+              border:1px solid rgba(127,133,152,.4)}
+  .chip.bound2{color:#8d93a8;background:transparent;
+               border:1px dashed rgba(127,133,152,.45);font-size:9px}
+
   .md{flex:0 0 auto;background:var(--card2);border:1px solid var(--line);
       color:#7a7790;border-radius:6px;font-family:inherit;font-size:10.5px;
       font-weight:700;padding:4px 2px;width:52px;text-align:center;
       -webkit-appearance:none;appearance:none}
   .md.solo{color:var(--free);border-color:rgba(247,215,154,.4)}
   .md.party{color:#a99cf5;border-color:rgba(169,156,245,.4)}
-  .rtot{padding:7px 12px;text-align:right;font-size:10.5px;color:var(--dim);
-        background:#131320;font-variant-numeric:tabular-nums}
+  .rfoot{padding:7px 12px;text-align:right;font-size:10.5px;color:var(--dim);
+         background:#131320;font-variant-numeric:tabular-nums}
+
+  .notice{padding:10px 12px;font-size:10.5px;color:#7a7790;line-height:1.6;
+          background:#131320;border-top:1px solid var(--line)}
+  .notice b{color:#9a9fb4}
 
   .empty{padding:52px 20px;text-align:center;color:var(--dim);font-size:13px;line-height:1.8}
   .empty b{color:var(--txt)}
@@ -131,7 +170,7 @@
     border:1px solid var(--line)}
   .sact button.pri{background:var(--violet);color:#fff;border:none}
 
-  .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));
+  .toast{position:fixed;left:50%;bottom:calc(82px + env(safe-area-inset-bottom));
     transform:translateX(-50%) translateY(8px);
     background:#26263a;color:var(--txt);font-size:12.5px;font-weight:600;
     padding:10px 16px;border-radius:99px;z-index:70;
@@ -149,11 +188,16 @@
     <h1>원정대</h1>
     <span class="wk" id="wk">—</span>
   </div>
+  <div class="tabs">
+    <button id="tabChar" class="on">캐릭터</button>
+    <button id="tabRaid">레이드 숙제</button>
+  </div>
   <div class="hsum" id="sum"></div>
 </header>
 
 <div class="wrap">
   <div class="list" id="list"></div>
+  <div class="list" id="raidList" style="display:none"></div>
   <div class="empty" id="empty">
     아직 캐릭터가 없어요.<br>아래 <b>불러오기</b>를 누르면 시작합니다.
   </div>
@@ -215,23 +259,52 @@
 
   var LOA  = 'https://developer-lostark.game.onstove.com';
   var JINA = 'https://r.jina.ai/';
-  var K_STATE = 'loa_state_v1';
+  var K_STATE = 'loa_state_v2';
   var K_KEY   = 'loa_key_v1';
   var K_KEY_OLD = ['loa_apikey_v4','loa_apikey_v3','loa_apikey_v2','loa_apikey'];
+  var GOLD_CHAR_LIMIT = 6;   // 골드를 받는 캐릭터 수 (초과분은 귀속)
 
   var $ = function(id){ return document.getElementById(id); };
 
-  /* ---------- 주차 (수요일 06:00 KST 초기화) ---------- */
+  /* ---------- 주차 (수요일 06:00 KST) ---------- */
   function pad(n){ return n < 10 ? '0' + n : '' + n; }
   function weekKey(){
     var now = new Date();
     var kst = new Date(now.getTime() + (now.getTimezoneOffset() + 540) * 60000);
-    var day = kst.getDay();
-    var h = kst.getHours();
+    var day = kst.getDay(), h = kst.getHours();
     var back = (day - 3 + 7) % 7;
     if(back === 0 && h < 6) back = 7;
     var wed = new Date(kst.getFullYear(), kst.getMonth(), kst.getDate() - back);
     return wed.getFullYear() + '-' + pad(wed.getMonth() + 1) + '-' + pad(wed.getDate());
+  }
+
+  /* ---------- 직업 심볼 (인라인 SVG) ---------- */
+  // 계열별로 아이콘을 하나씩 둔다. 색은 계열 색.
+  var CLASS_GROUP = {
+    '버서커':'warrior','워로드':'warrior','홀리나이트':'warrior','디스트로이어':'warrior','슬레이어':'warrior',
+    '발키리':'warrior','가디언나이트':'warrior','창술사':'warrior','블레이드':'warrior',
+    '배틀마스터':'martial','인파이터':'martial','기공사':'martial','스트라이커':'martial',
+    '브레이커':'martial','아르카나':'martial','스카우터':'martial','데빌헌터':'martial',
+    '건슬링어':'gunner','블래스터':'gunner','호크아이':'gunner','워머신':'gunner',
+    '바드':'mage','서머너':'mage','소서리스':'mage','리퍼':'mage','소울이터':'mage',
+    '도화가':'mage','기상술사':'mage','환수사':'mage','데모닉':'mage','블레이드댄서':'mage'
+  };
+  var GROUP_COLOR = {
+    warrior:'#e08b7a', martial:'#e0b563', gunner:'#7fb5e0',
+    mage:'#a99cf5', mixed:'#9a97ad'
+  };
+  // 계열별 심볼 path (단순 도형 — 검 / 주먹 / 조준 / 별)
+  var SYMBOL = {
+    warrior: '<path d="M6 1.2 L7.1 4.4 L6 3.6 L4.9 4.4 Z M5.6 4.6 h.8 v4.2 h-.8 Z M4.3 8.2 h3.4 v.9 h-3.4 Z"/>',
+    martial: '<path d="M3.2 4.2 c0-1 .8-1.8 1.8-1.8 h.2 V4 h1 V2.4 h.4 c1 0 1.8.8 1.8 1.8 v3.4 h-5.2 Z M3.6 6.1 h4.8 v1 H3.6 Z"/>',
+    gunner:  '<path d="M2.2 5.1 h6 l1.1-1 v1.8 h-1 v1.9 h-.9 V5.9 H5.9 v1.6 h-.9 V5.9 H2.2 Z"/>',
+    mage:    '<path d="M6 1.4 l1 2.3 2.5.2 -1.9 1.7 .6 2.4 -2.2-1.3 -2.2 1.3 .6-2.4 -1.9-1.7 2.5-.2 Z"/>',
+    mixed:   '<circle cx="6" cy="6" r="3.4"/>'
+  };
+  function classSymbol(cls){
+    var g = CLASS_GROUP[cls] || 'mixed';
+    var color = GROUP_COLOR[g] || GROUP_COLOR.mixed;
+    return { group:g, color:color, svg:'<svg viewBox="0 0 12 12" fill="'+color+'">'+SYMBOL[g]+'</svg>' };
   }
 
   /* ---------- 레이드 표 ----------
@@ -253,7 +326,6 @@
     belH:{ name:'벨가르딘 하드', gold:[62000, 0] },
     belM:{ name:'벨가르딘 나이트메어', gold:[75000, 0] }
   };
-
   var RAID_TABLE = [
     { ilv:1700, keys:['sanctuary1','a4N','a3H'] },
     { ilv:1710, keys:['sercaN','endN','sanctuary1'] },
@@ -264,7 +336,6 @@
     { ilv:1770, keys:['belH','sercaM','sanctuary3'] },
     { ilv:1780, keys:['belM','sercaM','sanctuary3'] }
   ];
-
   function raidsFor(itemLevel){
     var n = num(itemLevel);
     if(n === null) return [];
@@ -295,7 +366,6 @@
 
   /* ---------- 저장 ---------- */
   var memory = { key:'' };
-
   function storeGet(k){
     try{ var v = localStorage.getItem(k); if(v !== null) return v; }catch(e){}
     try{ var w = sessionStorage.getItem(k); if(w !== null) return w; }catch(e){}
@@ -311,6 +381,9 @@
 
   function loadState(){
     var raw = storeGet(K_STATE);
+    if(!raw){ // 이전 저장 키에서 옮겨 온다
+      raw = storeGet('loa_state_v1');
+    }
     if(raw){
       try{
         var o = JSON.parse(raw);
@@ -326,7 +399,7 @@
   }
   function saveState(){
     var r = storeSet(K_STATE, JSON.stringify({ chars: state.chars }));
-    if(r === 'none') toast('저장 공간이 막혀 있어요. 「백업」으로 파일을 남겨 주세요', 'err');
+    if(r === 'none') toast('저장 공간이 막혀 있어요. 「⋯ → 백업」으로 파일을 남겨 주세요', 'err');
   }
   function saveKey(k){
     state.key = k;
@@ -352,7 +425,6 @@
       return res.json();
     });
   }
-
   function lopecScore(name){
     var target = 'https://www.lopec.kr/character/specPoint/' + encodeURIComponent(name);
     return fetch(JINA + target, {
@@ -366,7 +438,6 @@
       return m ? { score:num(m[1]) } : null;
     });
   }
-
   function errMsg(e){
     var m = e && e.message;
     if(m === 'NO_KEY') return 'API 키를 먼저 넣어 주세요';
@@ -384,15 +455,13 @@
     }
     return null;
   }
-
   function upsertChar(name, patch){
     var c = findChar(name);
     if(!c){
       c = {
         name:name, cls:'', ilv:null, img:'',
-        cp:null, cpBest:null,
-        score:null, scoreBest:null,
-        fav:false, order:state.chars.length,
+        cp:null, cpBest:null, score:null, scoreBest:null,
+        fav:false, order:state.chars.length, goldRank:0,
         raids:{}, week:''
       };
       state.chars.push(c);
@@ -402,7 +471,6 @@
     }
     return c;
   }
-
   function recordBest(c){
     var up = 0;
     if(c.cp != null && (c.cpBest == null || c.cp > c.cpBest)){ c.cpBest = c.cp; up++; }
@@ -410,15 +478,27 @@
     return up;
   }
 
-  function sortedChars(){
+  /* 정렬: 로펙 점수 내림차순. 점수 없으면 맨 뒤. */
+  function sortedByLopec(){
     return state.chars.slice().sort(function(a, b){
-      if(!!b.fav !== !!a.fav) return (b.fav ? 1 : 0) - (a.fav ? 1 : 0);
+      var x = (a.score == null ? -1 : a.score);
+      var y = (b.score == null ? -1 : b.score);
+      if(y !== x) return y - x;
+      var cpx = (a.cp == null ? -1 : a.cp);
+      var cpy = (b.cp == null ? -1 : b.cp);
+      if(cpy !== cpx) return cpy - cpx;
       return (a.order || 0) - (b.order || 0);
     });
   }
-  function renumber(){
-    sortedChars().forEach(function(c, i){ c.order = i; });
+
+  /* 골드 순위: 로펙 점수 상위 6명까지 거래 골드를 받는다. */
+  function rankGold(){
+    var ordered = sortedByLopec();
+    ordered.forEach(function(c, i){
+      c.goldRank = (i < GOLD_CHAR_LIMIT && c.score != null) ? (i + 1) : 0;
+    });
   }
+  function getsTradeGold(c){ return (c.goldRank || 0) > 0; }
 
   function syncWeek(c){
     if(!c.raids) c.raids = {};
@@ -441,6 +521,13 @@
     return s;
   }
 
+  /* 실제 골드 계산 — 골드 순위 밖이면 전부 귀속 */
+  function raidGold(c, raid){
+    var free = raid.gold[0], bound = raid.gold[1];
+    if(!getsTradeGold(c)) return [0, free + bound];
+    return [free, bound];
+  }
+
   /* ---------- 헤더 ---------- */
   function renderHeader(){
     var wk = weekKey();
@@ -456,8 +543,8 @@
         var s = slotOf(c, r);
         if(s.done){
           done++;
-          free += r.gold[0];
-          bound += r.gold[1];
+          var g = raidGold(c, r);
+          free += g[0]; bound += g[1];
         }
       });
     });
@@ -469,111 +556,109 @@
     }
     sum.innerHTML =
       '<span>레이드 <b>' + done + '／' + total + '</b></span>' +
-      '<span class="sep">·</span>' +
-      '<span>거래 <b>' + fmt0(free) + '</b>G</span>' +
-      '<span>귀속 <b style="color:var(--bound)">' + fmt0(bound) + '</b>G</span>';
+      '<span class="chip free">거래 ' + fmt0(free) + 'G</span>' +
+      '<span class="chip bound">귀속 ' + fmt0(bound) + 'G</span>';
   }
 
-  /* ---------- 목록 ---------- */
-  var openSet = {};
+  /* ---------- 캐릭터 탭 ---------- */
+  var currentTab = 'char';
 
-  function renderList(){
-    var box = $('list');
-    var chars = sortedChars();
-    $('empty').style.display = chars.length ? 'none' : 'block';
-    box.innerHTML = '';
-    chars.forEach(function(c){ box.appendChild(charCard(c)); });
+  function render(){
     renderHeader();
+    rankGold();
+
+    var chars = sortedByLopec();
+    $('empty').style.display = (chars.length || state.chars.length) ? 'none' : 'block';
+
+    /* 캐릭터 탭 */
+    var box = $('list');
+    box.innerHTML = '';
+    chars.forEach(function(c){ box.appendChild(charRow(c)); });
+
+    /* 레이드 탭 */
+    var rbox = $('raidList');
+    rbox.innerHTML = '';
+    var withRaids = chars.filter(function(c){ return raidsFor(c.ilv).length; });
+    if(!withRaids.length){
+      var d = document.createElement('div');
+      d.className = 'empty';
+      d.innerHTML = '레이드 숙제가 있는 캐릭터가 없어요.<br>아이템 레벨을 알 수 없거나 낮아요.';
+      rbox.appendChild(d);
+    }else{
+      withRaids.forEach(function(c){ rbox.appendChild(raidCard(c)); });
+      var note = document.createElement('div');
+      note.className = 'notice';
+      note.innerHTML = '거래 골드는 로펙 점수 상위 <b>' + GOLD_CHAR_LIMIT +
+        '캐릭터</b>까지만 잡힙니다. 그 밖의 캐릭터는 전부 <b>귀속 골드</b>로 계산해요.';
+      rbox.appendChild(note);
+    }
+
+    box.style.display = (currentTab === 'char') ? '' : 'none';
+    rbox.style.display = (currentTab === 'raid') ? '' : 'none';
   }
 
-  function charCard(c){
-    var el = document.createElement('div');
-    el.className = 'ch' + (c.fav ? ' fav' : '') + (openSet[c.name] ? ' open' : '');
-    el.dataset.name = c.name;
-
-    var head = document.createElement('div');
-    head.className = 'chead';
-
+  function avatar(c, small){
     var av = document.createElement('div');
     av.className = 'av';
     if(c.img){
       var im = document.createElement('img');
-      im.src = c.img;
-      im.alt = '';
-      im.loading = 'lazy';
-      im.onerror = (function(node){ return function(){
-        node.textContent = c.name.charAt(0);
-      }; })(av);
+      im.src = c.img; im.alt = ''; im.loading = 'lazy';
+      im.onerror = function(){ im.remove(); };
       av.appendChild(im);
     }else{
       av.textContent = c.name.charAt(0);
     }
+    var sym = classSymbol(c.cls);
+    var badge = document.createElement('div');
+    badge.className = 'cls';
+    badge.innerHTML = sym.svg;
+    av.appendChild(badge);
+    return av;
+  }
+
+  function charRow(c){
+    var el = document.createElement('div');
+    el.className = 'ch' + (c.fav ? ' fav' : '');
+
+    el.appendChild(avatar(c));
 
     var mid = document.createElement('div');
     mid.className = 'mid';
     var nm = document.createElement('div');
     nm.className = 'nm';
-    nm.textContent = (c.fav ? '★ ' : '') + c.name;
+    if(c.fav){
+      var st = document.createElement('span');
+      st.className = 'star'; st.textContent = '★';
+      nm.appendChild(st);
+    }
+    nm.appendChild(document.createTextNode(c.name));
+
     var meta = document.createElement('div');
     meta.className = 'meta';
     meta.textContent = [c.cls, c.ilv ? 'Lv ' + c.ilv : ''].filter(Boolean).join(' · ') || '정보 없음';
-    mid.appendChild(nm);
-    mid.appendChild(meta);
+    mid.appendChild(nm); mid.appendChild(meta);
 
     var nums = document.createElement('div');
     nums.className = 'nums';
     nums.appendChild(numBox('인게임', c.cp, c.cpBest, 'var(--free)'));
     nums.appendChild(numBox('로펙', c.score, c.scoreBest, '#a99cf5'));
 
-    head.appendChild(av);
-    head.appendChild(mid);
-    head.appendChild(nums);
+    el.appendChild(mid);
+    el.appendChild(nums);
 
-    var raids = document.createElement('div');
-    raids.className = 'raids';
-    var list = raidsFor(c.ilv);
-
-    if(!list.length){
-      var e = document.createElement('div');
-      e.className = 'rtot';
-      e.textContent = c.ilv ? '이 레벨에 맞는 레이드가 없어요' : '아이템 레벨을 알 수 없어요';
-      raids.appendChild(e);
-    }else{
-      var sumF = 0, sumB = 0;
-      list.forEach(function(r){
-        var s = slotOf(c, r);
-        raids.appendChild(raidRow(c, r, s));
-        if(s.done){ sumF += r.gold[0]; sumB += r.gold[1]; }
-      });
-      var tot = document.createElement('div');
-      tot.className = 'rtot';
-      tot.textContent = (sumF + sumB)
-        ? '이번 주 ' + fmt0(sumF) + ' / 귀속 ' + fmt0(sumB) + ' G'
-        : '체크하면 이번 주 골드가 잡힙니다';
-      raids.appendChild(tot);
-    }
-
-    head.addEventListener('click', function(){
-      openSet[c.name] = !openSet[c.name];
-      el.classList.toggle('open');
-    });
-
-    var pressTimer = null;
-    head.addEventListener('pointerdown', function(){
-      pressTimer = setTimeout(function(){
+    // 길게 누르면 즐겨찾기
+    var t = null;
+    el.addEventListener('pointerdown', function(){
+      t = setTimeout(function(){
         c.fav = !c.fav;
-        renumber();
-        saveState();
-        renderList();
+        saveState(); render();
         toast(c.fav ? '즐겨찾기에 넣었어요' : '즐겨찾기에서 뺐어요', 'ok');
       }, 550);
     });
     ['pointerup','pointermove','pointercancel'].forEach(function(ev){
-      head.addEventListener(ev, function(){ clearTimeout(pressTimer); });
+      el.addEventListener(ev, function(){ clearTimeout(t); });
     });
 
-    el.appendChild(head);
-    el.appendChild(raids);
     return el;
   }
 
@@ -581,24 +666,63 @@
     var d = document.createElement('div');
     d.className = 'num' + (now == null ? ' off' : '');
     var l = document.createElement('div');
-    l.className = 'lb';
-    l.textContent = label;
-    l.style.color = color;
+    l.className = 'lb'; l.textContent = label; l.style.color = color;
     var v = document.createElement('div');
     v.className = 'v';
     v.textContent = now == null ? '—' : fmt2(now);
-    d.appendChild(l);
-    d.appendChild(v);
+    d.appendChild(l); d.appendChild(v);
     if(best != null){
       var b = document.createElement('div');
-      b.className = 'b';
-      b.textContent = '최고 ' + fmt2(best);
+      b.className = 'b'; b.textContent = '최고 ' + fmt2(best);
       d.appendChild(b);
     }
     return d;
   }
 
-  function raidRow(c, r, s){
+  /* ---------- 레이드 탭 카드 ---------- */
+  function raidCard(c){
+    var card = document.createElement('div');
+    card.className = 'rcard';
+
+    var head = document.createElement('div');
+    head.className = 'rhead';
+    head.appendChild(avatar(c, true));
+
+    var mid = document.createElement('div');
+    mid.className = 'mid';
+    var nm = document.createElement('div');
+    nm.className = 'nm';
+    nm.textContent = c.name;
+    var meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = [c.cls, c.ilv ? 'Lv ' + c.ilv : ''].filter(Boolean).join(' · ');
+    mid.appendChild(nm); mid.appendChild(meta);
+
+    var tot = document.createElement('div');
+    tot.className = 'rtot';
+
+    head.appendChild(mid);
+    head.appendChild(tot);
+
+    var raids = raidsFor(c.ilv);
+    var sumF = 0, sumB = 0;
+
+    raids.forEach(function(r){
+      var s = slotOf(c, r);
+      var g = raidGold(c, r);
+      if(s.done){ sumF += g[0]; sumB += g[1]; }
+      card.appendChild(raidRow(c, r, s, g));
+    });
+
+    tot.innerHTML = (sumF + sumB)
+      ? fmt0(sumF) + 'G<br><span style="color:var(--bound)">귀속 ' + fmt0(sumB) + '</span>'
+      : '<span style="color:#5a576e;font-weight:600">' + (getsTradeGold(c) ? '거래 골드' : '귀속 전용') + '</span>';
+
+    card.insertBefore(head, card.firstChild);
+    return card;
+  }
+
+  function raidRow(c, r, s, g){
     var row = document.createElement('div');
     row.className = 'rrow' + (s.done ? ' done' : '');
 
@@ -609,11 +733,7 @@
       ev.stopPropagation();
       s.done = !s.done;
       saveState();
-      var card = row.parentNode.parentNode;
-      var fresh = charCard(c);
-      if(!openSet[c.name]) fresh.classList.remove('open');
-      card.parentNode.replaceChild(fresh, card);
-      renderHeader();
+      render();
     });
 
     var info = document.createElement('div');
@@ -621,41 +741,21 @@
     var nm = document.createElement('div');
     nm.className = 'rname';
     nm.textContent = r.name;
+
     var mt = document.createElement('div');
     mt.className = 'rmeta';
-
-    var free = r.gold[0], bound = r.gold[1], total = free + bound;
-    var gbar = document.createElement('div');
-    gbar.className = 'gbar2';
-    if(total > 0){
-      var fi = document.createElement('i');
-      fi.style.width = (free / total * 100) + '%';
-      fi.style.background = 'var(--free)';
-      var bi = document.createElement('i');
-      bi.style.width = (bound / total * 100) + '%';
-      bi.style.background = 'var(--bound)';
-      gbar.appendChild(fi);
-      gbar.appendChild(bi);
+    if(g[0] > 0){
+      var cf = document.createElement('span');
+      cf.className = 'chip free';
+      cf.textContent = '거래 ' + fmt0(g[0]);
+      mt.appendChild(cf);
     }
-    var gt = document.createElement('span');
-    gt.className = 'gt';
-    if(free > 0){
-      var f = document.createElement('span');
-      f.className = 'f';
-      f.textContent = fmt0(free);
-      gt.appendChild(f);
+    if(g[1] > 0){
+      var cb = document.createElement('span');
+      cb.className = getsTradeGold(c) ? 'chip bound' : 'chip bound2';
+      cb.textContent = (getsTradeGold(c) ? '귀속 ' : '귀속 ') + fmt0(g[1]);
+      mt.appendChild(cb);
     }
-    if(free > 0 && bound > 0) gt.appendChild(document.createTextNode('/'));
-    if(bound > 0){
-      var b = document.createElement('span');
-      b.className = 'b';
-      b.textContent = fmt0(bound);
-      gt.appendChild(b);
-    }
-    gt.appendChild(document.createTextNode('G'));
-
-    mt.appendChild(gbar);
-    mt.appendChild(gt);
     info.appendChild(nm);
     info.appendChild(mt);
 
@@ -663,12 +763,10 @@
     md.className = 'md' + (s.mode === 'solo' ? ' solo' : (s.mode === 'party' ? ' party' : ''));
     [['','—'],['solo','솔로'],['party','공대']].forEach(function(o){
       var op = document.createElement('option');
-      op.value = o[0];
-      op.textContent = o[1];
+      op.value = o[0]; op.textContent = o[1];
       md.appendChild(op);
     });
     md.value = s.mode || '';
-    md.addEventListener('click', function(ev){ ev.stopPropagation(); });
     md.addEventListener('change', function(){
       s.mode = md.value;
       md.className = 'md' + (s.mode === 'solo' ? ' solo' : (s.mode === 'party' ? ' party' : ''));
@@ -683,11 +781,18 @@
 
   /* ---------- 불러오기 / 갱신 ---------- */
   var busy = false;
-
   function setBusy(on){
     busy = on;
     $('btnLoad').disabled = on;
     $('btnRefresh').disabled = on;
+  }
+
+  function applyProfile(c, p){
+    if(!p) return;
+    c.cp = num(p.CombatPower);
+    if(p.CharacterClassName) c.cls = p.CharacterClassName;
+    if(p.ItemMaxLevel) c.ilv = p.ItemMaxLevel;
+    if(p.CharacterImage) c.img = p.CharacterImage;
   }
 
   function loadRoster(repName){
@@ -702,23 +807,19 @@
         var rows = [];
         if(Array.isArray(siblings) && siblings.length){
           siblings.forEach(function(s){
-            if(s && s.CharacterName){
-              rows.push({
-                name:s.CharacterName,
-                cls:s.CharacterClassName || '',
-                ilv:s.ItemAvgLevel || null
-              });
-            }
+            if(s && s.CharacterName) rows.push({
+              name:s.CharacterName,
+              cls:s.CharacterClassName || '',
+              ilv:s.ItemAvgLevel || null
+            });
           });
         }else{
           rows.push({ name:repName, cls:'', ilv:null });
         }
-
         var seen = {};
         rows = rows.filter(function(r){
           if(seen[r.name]) return false;
-          seen[r.name] = 1;
-          return true;
+          seen[r.name] = 1; return true;
         });
 
         var i = 0, updated = 0;
@@ -731,14 +832,7 @@
             var c = upsertChar(r.name, { cls:r.cls, ilv:r.ilv });
 
             return loa('/armories/characters/' + encodeURIComponent(r.name) + '/profiles')
-              .then(function(p){
-                if(p){
-                  c.cp = num(p.CombatPower);
-                  if(p.CharacterClassName) c.cls = p.CharacterClassName;
-                  if(p.ItemMaxLevel) c.ilv = p.ItemMaxLevel;
-                  if(p.CharacterImage) c.img = p.CharacterImage;
-                }
-              })
+              .then(function(p){ applyProfile(c, p); })
               .catch(function(e){
                 if(e.message === 'AUTH' || e.message === 'NO_KEY') throw e;
               })
@@ -756,9 +850,7 @@
         });
 
         return chain.then(function(){
-          renumber();
-          saveState();
-          renderList();
+          saveState(); render();
           toast(rows.length + '캐릭터 불러왔어요' + (updated ? ' · 최고 기록 ' + updated + '개' : ''), 'ok');
         });
       })
@@ -784,16 +876,8 @@
         if(stop) return;
         i++;
         toast('(' + i + '/' + targets.length + ') ' + c.name);
-
         return loa('/armories/characters/' + encodeURIComponent(c.name) + '/profiles')
-          .then(function(p){
-            if(p){
-              c.cp = num(p.CombatPower);
-              if(p.CharacterClassName) c.cls = p.CharacterClassName;
-              if(p.ItemMaxLevel) c.ilv = p.ItemMaxLevel;
-              if(p.CharacterImage) c.img = p.CharacterImage;
-            }
-          })
+          .then(function(p){ applyProfile(c, p); })
           .catch(function(e){
             if(e.message === 'AUTH' || e.message === 'NO_KEY'){ stop = true; throw e; }
           })
@@ -812,8 +896,7 @@
 
     return chain
       .then(function(){
-        saveState();
-        renderList();
+        saveState(); render();
         toast(updated ? '최고 기록 ' + updated + '개 갱신!' : '갱신 완료 · 새 기록 없음', 'ok');
       })
       .catch(function(e){ toast(errMsg(e), 'err'); })
@@ -829,7 +912,6 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ t.className = 'toast'; }, 2800);
   }
-
   function openSheet(id){ $(id).classList.add('on'); }
   function closeSheet(id){ $(id).classList.remove('on'); }
 
@@ -847,8 +929,7 @@
 
   /* ---------- 백업 ---------- */
   function backup(){
-    var data = JSON.stringify({ chars:state.chars }, null, 2);
-    var blob = new Blob([data], { type:'application/json' });
+    var blob = new Blob([JSON.stringify({ chars:state.chars }, null, 2)], { type:'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = '원정대_백업_' + new Date().toISOString().slice(0, 10) + '.json';
@@ -856,7 +937,6 @@
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
     toast('백업 파일을 만들었어요', 'ok');
   }
-
   function restore(file){
     var fr = new FileReader();
     fr.onload = function(){
@@ -864,18 +944,25 @@
         var o = JSON.parse(fr.result);
         if(!o || !Array.isArray(o.chars)) throw new Error('형식이 달라요');
         state.chars = o.chars;
-        renumber();
-        saveState();
-        renderList();
+        saveState(); render();
         toast(o.chars.length + '캐릭터를 불러왔어요', 'ok');
-      }catch(e){
-        toast('복원 실패: ' + e.message, 'err');
-      }
+      }catch(e){ toast('복원 실패: ' + e.message, 'err'); }
     };
     fr.readAsText(file);
   }
 
   /* ---------- 이벤트 ---------- */
+  $('tabChar').addEventListener('click', function(){
+    currentTab = 'char';
+    $('tabChar').classList.add('on'); $('tabRaid').classList.remove('on');
+    $('list').style.display = ''; $('raidList').style.display = 'none';
+  });
+  $('tabRaid').addEventListener('click', function(){
+    currentTab = 'raid';
+    $('tabRaid').classList.add('on'); $('tabChar').classList.remove('on');
+    $('list').style.display = 'none'; $('raidList').style.display = '';
+  });
+
   $('btnLoad').addEventListener('click', openNameSheet);
   $('btnRefresh').addEventListener('click', refreshAll);
   $('btnMore').addEventListener('click', function(){ openSheet('sheetMore'); });
@@ -914,13 +1001,12 @@
       if(ev.target === $(id)) closeSheet(id);
     });
   });
-
   $('inKey').addEventListener('keydown', function(e){ if(e.key === 'Enter') $('keySave').click(); });
   $('inName').addEventListener('keydown', function(e){ if(e.key === 'Enter') $('nameGo').click(); });
 
   /* ---------- 시작 ---------- */
   loadState();
-  renderList();
+  render();
   if(!apiKey()) setTimeout(openKeySheet, 500);
 })();
 </script>
