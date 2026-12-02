@@ -490,6 +490,7 @@
   function saveState(){
     var r = storeSet(K_STATE, JSON.stringify({ chars: state.chars }));
     if(r === 'none') toast('저장 공간이 막혀 있어요. 「⋯ → 백업」으로 파일을 남겨 주세요', 'err');
+    try{ syncPush(); }catch(e){}
   }
   function saveKey(k){
     state.key = k;
@@ -672,7 +673,7 @@
     if(c.week !== wk){
       for(var k in c.raids){
         if(c.raids.hasOwnProperty(k) && c.raids[k]){
-          c.raids[k] = { done:false, mode:c.raids[k].mode || '' };
+          c.raids[k] = { done:false, mode:c.raids[k].mode || '', autoDone:'', manual:false };
         }
       }
       c.week = wk;
@@ -684,6 +685,8 @@
     if(!s){ s = c.raids[raid.key] = { done:false, mode:'' }; }
     if(s.done === undefined) s.done = false;
     if(s.mode === undefined) s.mode = '';
+    if(s.autoDone === undefined) s.autoDone = '';
+    if(s.manual === undefined) s.manual = false;
     return s;
   }
 
@@ -721,7 +724,8 @@
   var PARTY_INLINE = {"updated":"2026-12-02T13:58:19+09:00","source":"lostark.mincode.kr · groupId=2 빈스트아크","groups":{"serca":"세르카","sanctuary":"지평의 성당","bel":"벨가르딘","end":"종막"},"assign":{"빈냥파브레이커":{"serca":{"p":1,"m":"NIGHTMARE"},"sanctuary":{"p":1,"m":"THIRD"}},"건설현장관리인":{"serca":{"p":1,"m":"NIGHTMARE"},"sanctuary":{"p":7,"m":"THIRD"},"bel":{"p":1,"m":"NIGHTMARE"}},"EeeZey":{"serca":{"p":1,"m":"NIGHTMARE"},"bel":{"p":5,"m":"HARD"}},"설탕으로된전갈":{"serca":{"p":2,"m":"NIGHTMARE"},"sanctuary":{"p":1,"m":"THIRD"},"bel":{"p":2,"m":"HARD"}},"라운딩발키리":{"serca":{"p":2,"m":"NIGHTMARE"},"sanctuary":{"p":5,"m":"THIRD"},"bel":{"p":7,"m":"NORMAL"}},"신의율법선교사":{"serca":{"p":2,"m":"NIGHTMARE"},"sanctuary":{"p":3,"m":"THIRD"},"bel":{"p":3,"m":"HARD"}},"3월하늘":{"serca":{"p":2,"m":"NIGHTMARE"},"sanctuary":{"p":7,"m":"THIRD"},"bel":{"p":3,"m":"HARD"}},"설탕으로된양":{"serca":{"p":3,"m":"NIGHTMARE"},"sanctuary":{"p":7,"m":"THIRD"},"bel":{"p":4,"m":"HARD"}},"킹비나":{"serca":{"p":3,"m":"NIGHTMARE"},"sanctuary":{"p":5,"m":"THIRD"},"bel":{"p":3,"m":"HARD"}},"라운딩환수사":{"serca":{"p":3,"m":"NIGHTMARE"},"sanctuary":{"p":2,"m":"THIRD"},"bel":{"p":2,"m":"HARD"}},"겨울하늘밤":{"serca":{"p":3,"m":"NIGHTMARE"},"sanctuary":{"p":2,"m":"THIRD"},"bel":{"p":7,"m":"NORMAL"}},"설탕으로된곰":{"serca":{"p":4,"m":"NIGHTMARE"},"sanctuary":{"p":4,"m":"THIRD"},"bel":{"p":1,"m":"NIGHTMARE"}},"퉁퉁소서":{"serca":{"p":4,"m":"NIGHTMARE"}},"라운딩차원":{"serca":{"p":4,"m":"NIGHTMARE"},"sanctuary":{"p":3,"m":"THIRD"},"bel":{"p":5,"m":"HARD"}},"로또제발당첨좀":{"serca":{"p":4,"m":"NIGHTMARE"},"sanctuary":{"p":4,"m":"THIRD"},"bel":{"p":5,"m":"HARD"}},"설탕으로된여우":{"serca":{"p":5,"m":"NIGHTMARE"},"sanctuary":{"p":3,"m":"THIRD"},"bel":{"p":3,"m":"HARD"}},"뿅뿅차원":{"serca":{"p":5,"m":"NIGHTMARE"},"sanctuary":{"p":4,"m":"THIRD"}},"EeeJ2":{"serca":{"p":5,"m":"NIGHTMARE"},"sanctuary":{"p":1,"m":"THIRD"},"bel":{"p":6,"m":"HARD"}},"5월하늘":{"serca":{"p":5,"m":"NIGHTMARE"},"sanctuary":{"p":6,"m":"THIRD"},"bel":{"p":2,"m":"HARD"}},"리연묘":{"serca":{"p":6,"m":"NIGHTMARE"},"sanctuary":{"p":9,"m":"THIRD"},"bel":{"p":5,"m":"HARD"}},"킹킹기상":{"serca":{"p":6,"m":"NIGHTMARE"},"sanctuary":{"p":9,"m":"THIRD"},"bel":{"p":6,"m":"HARD"}},"흰헤드셋":{"serca":{"p":6,"m":"NIGHTMARE"},"sanctuary":{"p":2,"m":"THIRD"},"bel":{"p":2,"m":"HARD"}},"EeeJ2E":{"serca":{"p":6,"m":"NIGHTMARE"},"sanctuary":{"p":5,"m":"THIRD"},"bel":{"p":7,"m":"NORMAL"}},"킹킹차원":{"serca":{"p":7,"m":"NIGHTMARE"},"sanctuary":{"p":8,"m":"THIRD"},"bel":{"p":2,"m":"HARD"}},"launding":{"serca":{"p":7,"m":"NIGHTMARE"},"sanctuary":{"p":8,"m":"THIRD"},"bel":{"p":3,"m":"HARD"}},"동물농장사육사":{"serca":{"p":7,"m":"NIGHTMARE"},"sanctuary":{"p":6,"m":"THIRD"},"bel":{"p":4,"m":"HARD"}},"EeeJE":{"serca":{"p":7,"m":"NIGHTMARE"},"sanctuary":{"p":8,"m":"THIRD"},"bel":{"p":3,"m":"HARD"}},"킹킹환수":{"serca":{"p":8,"m":"NIGHTMARE"},"bel":{"p":4,"m":"HARD"}},"라운딩용":{"serca":{"p":8,"m":"NIGHTMARE"},"sanctuary":{"p":4,"m":"THIRD"},"bel":{"p":6,"m":"HARD"}},"e2je":{"serca":{"p":8,"m":"NIGHTMARE"},"sanctuary":{"p":9,"m":"THIRD"}},"7월하늘":{"serca":{"p":8,"m":"NIGHTMARE"},"sanctuary":{"p":3,"m":"THIRD"},"bel":{"p":4,"m":"HARD"}},"빈냥파블래스터":{"serca":{"p":9,"m":"NIGHTMARE"},"sanctuary":{"p":7,"m":"THIRD"},"bel":{"p":7,"m":"NORMAL"}},"라운딩우산":{"serca":{"p":9,"m":"NIGHTMARE"},"sanctuary":{"p":6,"m":"THIRD"},"bel":{"p":4,"m":"HARD"}},"철거현장관리자":{"serca":{"p":9,"m":"NIGHTMARE"},"sanctuary":{"p":9,"m":"THIRD"},"bel":{"p":6,"m":"HARD"}},"EeeeJey":{"serca":{"p":9,"m":"NIGHTMARE"},"bel":{"p":2,"m":"HARD"}},"설탕으로된늑대":{"serca":{"p":10,"m":"NIGHTMARE"},"sanctuary":{"p":2,"m":"THIRD"},"bel":{"p":6,"m":"HARD"}},"왕돈가스요리사":{"serca":{"p":10,"m":"NIGHTMARE"},"sanctuary":{"p":8,"m":"THIRD"},"bel":{"p":5,"m":"HARD"}},"e2j":{"serca":{"p":10,"m":"NIGHTMARE"},"sanctuary":{"p":6,"m":"THIRD"}},"10월하늘":{"serca":{"p":10,"m":"NIGHTMARE"},"sanctuary":{"p":5,"m":"THIRD"},"bel":{"p":6,"m":"HARD"}},"빨래걷으려무나":{"sanctuary":{"p":1,"m":"THIRD"},"bel":{"p":7,"m":"NORMAL"}},"EeeJay":{"bel":{"p":1,"m":"NIGHTMARE"}}}};
   var partyData = {
     updated: PARTY_INLINE.updated || null,
-    assign: PARTY_INLINE.assign || {}
+    assign: PARTY_INLINE.assign || {},
+    done: PARTY_INLINE.done || {}      // { serca:[1,3], sanctuary:[2], bel:[1] } 민코드 COMPLETED 파티 번호
   };
 
   // 저장소에 올라온 최신 스냅샷을 우선 읽는다(서버가 1시간마다 갱신).
@@ -737,11 +741,118 @@
         if(o && o.assign && typeof o.assign === 'object'){
           partyData.updated = o.updated || null;
           partyData.assign = o.assign;
+          partyData.done = (o.done && typeof o.done === 'object') ? o.done : {};
         }
         return partyData;
       })
       .catch(function(){ return partyData; });  // 내장값 유지
   }
+  /* ---------- 기기 간 동기화 (레이드 체크 상태만) ----------
+     localStorage 가 원본이고, 클라우드에 사본을 둔다.
+     다른 기기에서 열면 더 최근 것을 받아 덮는다. 실패해도 로컬은 그대로. */
+  var SYNC_URL = 'https://api.restful-api.dev/objects/ff808181a2289a8e01a2389b71885c0e';
+  var SYNC_AT  = 'loa_sync_at';
+  var syncTimer = null, syncRunning = false;
+
+  function syncPayload(){
+    var out = { v:1, week: weekKey(), savedAt: new Date().toISOString(), slots:{}, chars:[] };
+    // 캐릭터 목록도 함께 올린다 (다른 기기에서 열어도 명단이 그대로 보이게)
+    state.chars.forEach(function(c){
+      out.chars.push({
+        name:c.name, cls:c.cls || '', ilv:c.ilv || null,
+        fav: !!c.fav, order: (c.order == null ? 0 : c.order),
+        cpBest: (c.cpBest == null ? null : c.cpBest),
+        cpLopecBest: (c.cpLopecBest == null ? null : c.cpLopecBest),
+        scoreLopecBest: (c.scoreLopecBest == null ? null : c.scoreLopecBest)
+      });
+    });
+    state.chars.forEach(function(c){
+      var r = {};
+      for(var k in (c.raids || {})){
+        if(!c.raids.hasOwnProperty(k)) continue;
+        var s = c.raids[k];
+        if(!s) continue;
+        // 아무 표시도 없는 칸은 싣지 않는다 (쓸데없는 덮어쓰기 방지)
+        if(!s.done && !s.manual && !s.autoDone) continue;
+        r[k] = { done: !!s.done, mode: s.mode || '', manual: !!s.manual, autoDone: s.autoDone || '' };
+      }
+      if(Object.keys(r).length) out.slots[c.name] = r;
+    });
+    return out;
+  }
+
+  function syncApply(p){
+    if(!p) return false;
+    var n = 0;
+
+    // 1) 캐릭터 명단 — 이 기기에 없던 캐릭터를 채운다 (기존 것은 그대로)
+    if(Array.isArray(p.chars) && p.chars.length){
+      var have = {};
+      state.chars.forEach(function(c){ have[c.name] = c; });
+      p.chars.forEach(function(src){
+        if(!src || !src.name) return;
+        var c = have[src.name];
+        if(!c){
+          c = { name:src.name, cls:src.cls || '', ilv:src.ilv || null,
+                cp:null, cpBest:src.cpBest == null ? null : src.cpBest,
+                score:null, scoreBest:null,
+                cpLopecBest:src.cpLopecBest == null ? null : src.cpLopecBest,
+                scoreLopecBest:src.scoreLopecBest == null ? null : src.scoreLopecBest,
+                fav: !!src.fav, order:(src.order == null ? state.chars.length : src.order),
+                goldRank:0, raids:{} };
+          state.chars.push(c); have[src.name] = c; n++;
+        }
+      });
+    }
+
+    if(!p.slots || p.week !== weekKey()) return n > 0;
+    state.chars.forEach(function(c){
+      var r = p.slots[c.name];
+      if(!r) return;
+      c.raids = c.raids || {};
+      for(var k in r){
+        if(!r.hasOwnProperty(k)) continue;
+        var src = r[k] || {};
+        c.raids[k] = { done: !!src.done, mode: src.mode || '', manual: !!src.manual, autoDone: src.autoDone || '' };
+        n++;
+      }
+      c.week = weekKey();
+    });
+    return n > 0;
+  }
+
+  function syncPull(){
+    return fetch(SYNC_URL + '?t=' + Date.now(), { cache:'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(o){
+        var remote = o && o.data;
+        if(!remote || !remote.savedAt) return false;
+        var mine = storeGet(SYNC_AT) || '';
+        if(remote.savedAt <= mine) return false;      // 내 것이 더 최신
+        if(!syncApply(remote)) return false;
+        storeSet(SYNC_AT, remote.savedAt);
+        saveState();
+        return true;
+      })
+      .catch(function(){ return false; });
+  }
+
+  function syncPush(now){
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function(){
+      if(syncRunning) return;
+      syncRunning = true;
+      var p = syncPayload();
+      fetch(SYNC_URL, {
+        method:'PUT', headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ name:'loa-roster-state', data: p })
+      }).then(function(r){
+        if(r.ok) storeSet(SYNC_AT, p.savedAt);
+        syncRunning = false;
+      }).catch(function(){ syncRunning = false; });
+    }, now ? 0 : 1800);
+  }
+
   function partyOf(c, raid){
     var e = partyEntry(c, raid);
     return e ? e.p : 0;
@@ -755,6 +866,51 @@
     if(!e) return null;
     if(typeof e === 'number') return { p:e, m:'' };
     return (e.p > 0) ? e : null;
+  }
+
+  // 민코드 파티 난이도 코드 → 앱 레이드 이름이 같은 난이도인지
+  // THIRD = 지평의 성당 3단계. 모드를 모르면(빈 값) 난이도는 따지지 않는다.
+  function modeMatches(mode, raidName){
+    if(!mode) return true;
+    var m = String(mode).toUpperCase();
+    if(m === 'THIRD') return raidName.indexOf('3단계') >= 0;
+    if(m === 'NIGHTMARE') return raidName.indexOf('나이트메어') >= 0;
+    if(m === 'HARD') return raidName.indexOf('하드') >= 0;
+    if(m === 'NORMAL') return raidName.indexOf('노말') >= 0;
+    return true;
+  }
+
+  // 민코드에서 COMPLETED 도장이 찍힌 파티이고, 난이도도 이 레이드와 같은지
+  function partyCompleted(c, raid){
+    var g = raidGroupOf(raid.name);
+    if(!g) return false;
+    var e = partyEntry(c, raid);
+    if(!e) return false;
+    if(!modeMatches(e.m, raid.name)) return false;
+    var arr = partyData.done && partyData.done[g];
+    if(!arr) return false;
+    for(var i = 0; i < arr.length; i++){ if(Number(arr[i]) === Number(e.p)) return true; }
+    return false;
+  }
+
+  // 민코드 완료 표시를 앱의 '완료' 체크에 반영한다.
+  // 사용자가 직접 누른 체크(s.manual)는 건드리지 않는다.
+  function applyPartyDone(){
+    var wk = weekKey(), changed = 0;
+    state.chars.forEach(function(c){
+      raidsFor(c.ilv).forEach(function(r){
+        var s = slotOf(c, r);
+        if(s.manual) return;                 // 사용자가 직접 누른 칸은 그대로 둔다
+        var on = partyCompleted(c, r);
+        if(on){
+          if(s.autoDone !== wk){ if(!s.done) changed++; s.done = true; s.autoDone = wk; }
+        }else if(s.autoDone){
+          if(s.done) changed++;               // 우리가 자동으로 켠 것만 되돌린다
+          s.done = false; s.autoDone = '';
+        }
+      });
+    });
+    return changed;
   }
 
   /* ---------- 헤더 ---------- */
@@ -927,6 +1083,7 @@
     tap.appendChild(tick); tap.appendChild(nm); tap.appendChild(rg);
     tap.addEventListener('click', function(){
       s.done = !s.done;
+      s.manual = true; s.autoDone = '';
       saveState(); render();
     });
 
@@ -1114,6 +1271,8 @@
 
     tap.addEventListener('click', function(){
       s.done = !s.done;
+      s.manual = true;                     // 직접 누른 칸은 민코드 자동 반영에서 제외
+      s.autoDone = '';
       saveState();
       render();
     });
@@ -1443,7 +1602,8 @@
   /* ---------- 시작 ---------- */
   loadState();
   render();
-  fetchParty().then(function(){ render(); });
+  syncPull().then(function(changed){ if(changed){ applyPartyDone(); render(); } });
+  fetchParty().then(function(){ if(applyPartyDone()) saveState(); render(); });
 
   // 대시보드 전투력/로펙 점수를 읽어 채운다 (저장된 값보다 우선)
   fetchDash().then(function(){
@@ -1456,6 +1616,7 @@
   setInterval(function(){
     Promise.all([fetchParty(), fetchDash()]).then(function(){
       state.chars.forEach(function(c){ applyDash(c); });
+      applyPartyDone();
       saveState(); render();
     });
   }, 60 * 60 * 1000);
