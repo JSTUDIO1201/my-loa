@@ -56,16 +56,32 @@
   }
   .tabs button.on{color:var(--txt);border-bottom-color:var(--gold)}
 
-  .hsum{padding:8px 0 0;font-size:11.5px;color:var(--dim);
-        display:flex;gap:9px;align-items:center;flex-wrap:wrap;max-width:620px;margin:0 auto}
+  .hsum{padding:9px 0 2px;font-size:11.5px;color:var(--dim);
+        display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:620px;margin:0 auto}
   .hsum b{font-variant-numeric:tabular-nums;font-weight:700}
-  .hsum .gline{display:inline-flex;align-items:baseline;gap:4px;margin-left:2px;
+
+  /* 항목마다 독립된 칩 — 서로 붙어 보이지 않게 */
+  .hsum .hchip{
+    display:inline-flex;align-items:baseline;gap:3px;
+    padding:3px 8px;border-radius:8px;
+    background:var(--card2);border:1px solid var(--line);
+    font-variant-numeric:tabular-nums;line-height:1.35;
+  }
+  .hsum .hchip b{color:var(--txt)}
+  .hsum .hchip.snap{
+    background:none;border:none;padding:3px 2px;
+    font-size:9.5px;color:#5f5c75;
+  }
+  .hsum .hchip.snap b{font-size:9.5px;font-weight:700;color:#7d8398}
+
+  .hsum .gline{display:inline-flex;align-items:baseline;gap:4px;
+               padding:3px 8px;border-radius:8px;
+               background:var(--card2);border:1px solid var(--line);
                font-variant-numeric:tabular-nums}
   .hsum .gline b.earn{font-size:12.5px}
   .hsum .gline i{font-style:normal;color:#5f5c75;font-size:10px}
   .hsum .gline.free b.earn{color:var(--gold2)}
   .hsum .gline.bound b.earn{color:#b9c0d4}
-  .hsum .psnap{font-size:9.5px;color:#5f5c75;font-variant-numeric:tabular-nums}
   .hsum .gline.free{color:#a08b5c}
   .hsum .gline.bound{color:#7d8398}
 
@@ -779,12 +795,13 @@
       return;
     }
 
-    sum.innerHTML =
-      '<span>레이드 <b>' + t.done + '／' + t.total + '</b>' +
-        (partyData.updated ? '<span class="psnap">파티 ' + partyWhen() + '</span>' : '') +
-        (dashUpdated ? '<span class="psnap">점수 ' + dashWhen() + '</span>' : '') + '</span>' +
-      ratioSpan('free', '유통', t.earnF, t.allF) +
-      ratioSpan('bound', '귀속', t.earnB, t.allB);
+    var chips = [];
+    chips.push('<span class="hchip">레이드 <b>' + t.done + '／' + t.total + '</b></span>');
+    if(partyData.updated) chips.push('<span class="hchip snap">파티 <b>' + partyWhen() + '</b></span>');
+    if(dashUpdated) chips.push('<span class="hchip snap">점수 <b>' + dashWhen() + '</b></span>');
+    chips.push(ratioSpan('free', '유통', t.earnF, t.allF));
+    chips.push(ratioSpan('bound', '귀속', t.earnB, t.allB));
+    sum.innerHTML = chips.join('');
   }
 
   /* ---------- 캐릭터 탭 ---------- */
