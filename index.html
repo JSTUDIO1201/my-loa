@@ -232,6 +232,7 @@
   <div class="hrow">
     <h1>원정대</h1>
     <span class="wk" id="wk">—</span>
+    <button class="reload" id="btnNow">지금 갱신</button>
     <button class="reload" id="btnReload">새로고침</button>
   </div>
   <div class="tabs">
@@ -508,8 +509,8 @@
   var DASH_URL = 'https://jstudio1201.github.io/loa-expedition-dashboard/data.json';
   var dashData = null;   // { nickname: {...} }
 
-  function fetchDash(){
-    return fetch(DASH_URL + '?t=' + Date.now(), { cache:'no-store' })
+  function fetchDash(hard){
+    return fetch(DASH_URL + '?t=' + Date.now(), { cache: hard ? 'reload' : 'no-store' })
       .then(function(res){
         if(!res.ok) throw new Error('DASH ' + res.status);
         return res.json();
@@ -709,8 +710,8 @@
 
   // 저장소에 올라온 최신 스냅샷을 우선 읽는다(서버가 1시간마다 갱신).
   // party.txt 가 없거나 깨졌으면 앱에 내장된 스냅샷을 그대로 쓴다.
-  function fetchParty(){
-    return fetch('./party.txt?t=' + Date.now(), { cache:'no-store' })
+  function fetchParty(hard){
+    return fetch('./party.txt?t=' + Date.now(), { cache: hard ? 'reload' : 'no-store' })
       .then(function(res){
         if(!res.ok) throw new Error('PARTY ' + res.status);
         return res.text();
@@ -780,7 +781,8 @@
 
     sum.innerHTML =
       '<span>레이드 <b>' + t.done + '／' + t.total + '</b>' +
-        (partyData.updated ? '<span class="psnap">파티 ' + partyWhen() + '</span>' : '') + '</span>' +
+        (partyData.updated ? '<span class="psnap">파티 ' + partyWhen() + '</span>' : '') +
+        (dashUpdated ? '<span class="psnap">점수 ' + dashWhen() + '</span>' : '') + '</span>' +
       ratioSpan('free', '유통', t.earnF, t.allF) +
       ratioSpan('bound', '귀속', t.earnB, t.allB);
   }
@@ -1322,6 +1324,30 @@
     $('unsetList').style.display = '';
   });
 
+  // 지금 갱신 = 캐시를 완전히 무시하고 두 출처를 다시 받아 바로 반영한다.
+  // (민코드는 우리 주소를 막아 두어 앱이 직접 못 부른다. 저장소에 올라온 최신 스냅샷을 받는다.)
+  $('btnNow').addEventListener('click', function(){
+    var b = $('btnNow');
+    if(b.disabled) return;
+    b.disabled = true;
+    var label = b.textContent;
+    b.textContent = '받는 중…';
+    fetchParty(true).then(function(){
+      return fetchDash(true);
+    }).then(function(){
+      state.chars.forEach(function(c){ applyDash(c); });
+      saveState();
+      render();
+      b.textContent = label;
+      b.disabled = false;
+      toast('지금 갱신 완료 · 파티 ' + partyWhen(), 'ok');
+    }).catch(function(){
+      b.textContent = label;
+      b.disabled = false;
+      toast('갱신 실패 · 잠시 뒤 다시', 'err');
+    });
+  });
+
   // 새로고침 = 파티 스냅샷 + 대시보드 전투력/로펙 점수를 다시 받아 화면 갱신
   $('btnReload').addEventListener('click', function(){
     var b = $('btnReload');
@@ -1337,6 +1363,14 @@
       toast(partyData.updated ? '갱신 · 파티 ' + partyWhen() : '갱신 완료', 'ok');
     });
   });
+
+  function dashWhen(){
+    if(!dashUpdated) return '';
+    var d = new Date(dashUpdated);
+    if(isNaN(d)) return '';
+    return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' +
+           pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
 
   function partyWhen(){
     if(!partyData.updated) return '';
