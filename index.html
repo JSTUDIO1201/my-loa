@@ -61,8 +61,12 @@
   .hsum b{font-variant-numeric:tabular-nums;font-weight:700}
   .hsum .gline{display:inline-flex;align-items:baseline;gap:4px;margin-left:2px;
                font-variant-numeric:tabular-nums}
-  .hsum .gline b.earn{color:var(--gold2);font-size:12.5px}
+  .hsum .gline b.earn{font-size:12.5px}
   .hsum .gline i{font-style:normal;color:#5f5c75;font-size:10px}
+  .hsum .gline.free b.earn{color:var(--gold2)}
+  .hsum .gline.bound b.earn{color:#b9c0d4}
+  .hsum .gline.free{color:#a08b5c}
+  .hsum .gline.bound{color:#7d8398}
 
   .list{padding-top:11px}
 
@@ -160,8 +164,15 @@
                border:1px dashed rgba(127,133,152,.45);font-size:9px}
 
   .rfoot{padding:8px 11px;text-align:right;font-size:10.5px;color:var(--dim);
+         display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap;
          background:#131320;border-top:1px solid rgba(42,42,56,.7);
          font-variant-numeric:tabular-nums}
+
+  .rfoot .gline{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .rfoot .gline b{font-weight:800}
+  .rfoot .gline i{font-style:normal;color:#5f5c75;font-size:9.5px}
+  .rfoot .gline.free b{color:var(--gold2)}
+  .rfoot .gline.bound b{color:#aeb5c8}
 
   .notice{padding:10px 12px;font-size:10.5px;color:#7a7790;line-height:1.6;
           background:#131320;border-top:1px solid var(--line)}
@@ -468,6 +479,9 @@
       return res.json();
     });
   }
+  // 로펙 페이지에서 로펙 점수와 인게임 전투력을 함께 읽는다.
+  // 공식 API 의 CombatPower 는 로펙 화면의 '인게임 전투력' 과 값이 다르므로
+  // 두 숫자를 같은 출처에서 받아야 앱과 로펙 화면이 어긋나지 않는다.
   function lopecScore(name){
     var target = 'https://www.lopec.kr/character/specPoint/' + encodeURIComponent(name);
     return fetch(JINA + target, {
@@ -476,9 +490,14 @@
       if(!res.ok) throw new Error('LOPEC ' + res.status);
       return res.text();
     }).then(function(html){
-      if(html.indexOf('CharacterProfileCard_score') < 0) return null;
-      var m = html.match(/<dt>\s*로펙\s*<\/dt>\s*<dd[^>]*>\s*([\d,\.]+)/);
-      return m ? { score:num(m[1]) } : null;
+      if(!html || html.length < 200) return null;
+      var out = { score:null, cp:null };
+      var mScore = html.match(/<dt>\s*로펙\s*<\/dt>\s*<dd[^>]*>\s*([\d,\.]+)/);
+      if(mScore) out.score = num(mScore[1]);
+      var mCp = html.match(/<dt>\s*인게임\s*전투력\s*<\/dt>\s*<dd[^>]*>\s*([\d,\.]+)/);
+      if(mCp) out.cp = num(mCp[1]);
+      if(out.score == null && out.cp == null) return null;
+      return out;
     });
   }
   function errMsg(e){
@@ -628,24 +647,28 @@
   }
 
   /* ---------- 헤더 ---------- */
+  // 유통/귀속을 각각 "수급 / 수급 가능 전체" 로 집계한다.
   function goldTotals(){
-    var earnF=0, earnB=0, earnAll=0, allAll=0, done=0, total=0;
+    var earnF=0, earnB=0, allF=0, allB=0, done=0, total=0;
     state.chars.forEach(function(c){
       var raids = raidsFor(c.ilv);
       if(!raids.length) return;
       total += raids.length;
       raids.forEach(function(r){
-        var full = r.gold[0] + r.gold[1];
-        allAll += full;
+        var g = raidGold(c, r);          // 캐릭터 골드순위 반영된 유통/귀속
+        allF += g[0]; allB += g[1];
         var s = slotOf(c, r);
-        if(s.done){
-          done++;
-          var g = raidGold(c, r);
-          earnF += g[0]; earnB += g[1]; earnAll += full;
-        }
+        if(s.done){ done++; earnF += g[0]; earnB += g[1]; }
       });
     });
-    return { earnF:earnF, earnB:earnB, earnAll:earnAll, allAll:allAll, done:done, total:total };
+    return { earnF:earnF, earnB:earnB, allF:allF, allB:allB, done:done, total:total };
+  }
+
+  // "수급 / 전체" 한 덩어리
+  function ratioSpan(cls, label, earn, all){
+    return '<span class="gline ' + cls + '">' + label +
+      ' <b class="earn">' + fmt0(earn) + '</b>' +
+      '<i>/ ' + fmt0(all) + 'G</i></span>';
   }
 
   function renderHeader(){
@@ -661,13 +684,10 @@
       return;
     }
 
-    var pct = t.allAll ? Math.round(t.earnAll / t.allAll * 100) : 0;
     sum.innerHTML =
       '<span>레이드 <b>' + t.done + '／' + t.total + '</b></span>' +
-      '<span class="gline">수급 <b class="earn">' + fmt0(t.earnAll) + 'G</b>' +
-        '<i>/ ' + fmt0(t.allAll) + 'G</i></span>' +
-      '<span class="chip free">거래 ' + fmt0(t.earnF) + 'G</span>' +
-      '<span class="chip bound">귀속 ' + fmt0(t.earnB) + 'G</span>';
+      ratioSpan('free', '유통', t.earnF, t.allF) +
+      ratioSpan('bound', '귀속', t.earnB, t.allB);
   }
 
   /* ---------- 캐릭터 탭 ---------- */
@@ -822,14 +842,14 @@
 
 
     var raids = raidsFor(c.ilv);
-    var sumF = 0, sumB = 0, allG = 0;
+    var sumF = 0, sumB = 0, allF = 0, allB = 0;
 
     var grid = document.createElement('div');
     grid.className = 'rgrid';
     raids.forEach(function(r){
       var s = slotOf(c, r);
       var g = raidGold(c, r);
-      allG += r.gold[0] + r.gold[1];
+      allF += g[0]; allB += g[1];
       if(s.done){ sumF += g[0]; sumB += g[1]; }
       grid.appendChild(raidTile(c, r, s, g));
     });
@@ -837,15 +857,9 @@
 
     var foot = document.createElement('div');
     foot.className = 'rfoot';
-    if(sumF + sumB){
-      foot.innerHTML = '수급 <b style="color:var(--gold2)">' + fmt0(sumF + sumB) + 'G</b>' +
-        '<i style="color:#5f5c75;font-style:normal"> / ' + fmt0(allG) + 'G</i>' +
-        (sumB ? '<span class="chip bound" style="margin-left:6px">귀속 ' + fmt0(sumB) + '</span>' : '');
-    }else{
-      foot.innerHTML = '<i style="color:#5a576e;font-style:normal">' +
-        (getsTradeGold(c) ? '거래 골드 캐릭터' : '전부 귀속 골드') +
-        ' · <b style="color:#8d8aa0">' + fmt0(allG) + 'G</b></i>';
-    }
+    foot.innerHTML =
+      '<span class="gline free">유통 <b>' + fmt0(sumF) + '</b><i> / ' + fmt0(allF) + 'G</i></span>' +
+      '<span class="gline bound">귀속 <b>' + fmt0(sumB) + '</b><i> / ' + fmt0(allB) + 'G</i></span>';
     card.appendChild(foot);
 
     return card;
@@ -962,7 +976,9 @@
               .then(function(){ return sleep(80); })
               .then(function(){
                 return lopecScore(r.name).then(function(lp){
-                  if(lp && lp.score != null) c.score = lp.score;
+                  if(!lp) return;
+                  if(lp.score != null) c.score = lp.score;
+                  if(lp.cp != null) c.cp = lp.cp;   // 로펙 기준 인게임 전투력
                 }).catch(function(){});
               })
               .then(function(){
@@ -1007,7 +1023,9 @@
           .then(function(){ return sleep(80); })
           .then(function(){
             return lopecScore(c.name).then(function(lp){
-              if(lp && lp.score != null) c.score = lp.score;
+              if(!lp) return;
+              if(lp.score != null) c.score = lp.score;
+              if(lp.cp != null) c.cp = lp.cp;   // 로펙 기준 인게임 전투력
             }).catch(function(){});
           })
           .then(function(){
