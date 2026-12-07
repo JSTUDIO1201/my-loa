@@ -517,6 +517,7 @@
     var r = storeSet(K_STATE, JSON.stringify({ chars: state.chars }));
     if(r === 'none') toast('저장 공간이 막혀 있어요. 「⋯ → 백업」으로 파일을 남겨 주세요', 'err');
     try{ syncPush(); }catch(e){}
+    try{ linkPush(); }catch(e){}
   }
   function saveKey(k){
     state.key = k;
@@ -800,7 +801,7 @@
         if(!s) continue;
         // 아무 표시도 없는 칸은 싣지 않는다 (쓸데없는 덮어쓰기 방지)
         if(!s.done && !s.manual && !s.autoDone) continue;
-        r[k] = { done: !!s.done, mode: s.mode || '', manual: !!s.manual, autoDone: s.autoDone || '' };
+        r[k] = { done: !!s.done, mode: s.mode || '', manual: !!s.manual, autoDone: s.autoDone || '', linkAt: s.linkAt || '' };
       }
       if(Object.keys(r).length) out.slots[c.name] = r;
     });
@@ -839,7 +840,7 @@
       for(var k in r){
         if(!r.hasOwnProperty(k)) continue;
         var src = r[k] || {};
-        c.raids[k] = { done: !!src.done, mode: src.mode || '', manual: !!src.manual, autoDone: src.autoDone || '' };
+        c.raids[k] = { done: !!src.done, mode: src.mode || '', manual: !!src.manual, autoDone: src.autoDone || '', linkAt: src.linkAt || '' };
         n++;
       }
       c.week = weekKey();
@@ -877,6 +878,153 @@
         syncRunning = false;
       }).catch(function(){ syncRunning = false; });
     }, now ? 0 : 1800);
+  }
+
+  /* ---------- 두 사이트 연동 ----------
+     my-loa(원정대)와 loa-expedition-dashboard(레이드)가 같은 저장소를 함께 쓴다.
+     칸 하나하나를 '마지막에 바뀐 시각'으로 견줘서 더 최근 것만 이긴다.
+     형식: { v:1, week:"2026-12-02", savedAt:ISO, cells:{ 닉네임:{ 레이드id:{d:0|1, m:'', df:'nightmare', at:ISO} } } } */
+  var LINK_URL = 'https://api.restful-api.dev/objects/ff808181a2289a8e01a25082b04c2572';
+  var LINK_AT = 'loa_link_at';
+  var linkTimer = null, linkRunning = false;
+
+  // 앱의 레이드 키 → 두 사이트가 함께 쓰는 레이드 id
+  var LINK_RAID = {
+    sercaM:'serka', sercaH:'serka', sercaN:'serka',
+    sanctuary1:'cathedral', sanctuary2:'cathedral', sanctuary3:'cathedral',
+    belN:'velgar', belH:'velgar', belM:'velgar',
+    endN:'final', endH:'final',
+    a4N:'act4', a4H:'act4',
+    a3H:'act3'
+  };
+  // 앱의 레이드 키 → 난이도 id (대시보드와 같은 이름)
+  var LINK_DIFF = {
+    sercaM:'nightmare', sercaH:'hard', sercaN:'normal',
+    sanctuary1:'s1', sanctuary2:'s2', sanctuary3:'s3',
+    belN:'normal', belH:'hard', belM:'nightmare',
+    endN:'normal', endH:'hard',
+    a4N:'normal', a4H:'hard',
+    a3H:'hard'
+  };
+
+  function linkCells(){
+    var cells = {};
+    state.chars.forEach(function(c){
+      if(!c.raids) return;
+      for(var k in c.raids){
+        if(!c.raids.hasOwnProperty(k)) continue;
+        var s = c.raids[k];
+        if(!s) continue;
+        var rid = LINK_RAID[k];
+        if(!rid) continue;
+        if(!s.done && !s.mode && !s.linkAt) continue;   // 아무 표시도 없는 칸은 싣지 않는다
+        cells[c.name] = cells[c.name] || {};
+        cells[c.name][rid] = {
+          d: s.done ? 1 : 0,
+          m: s.mode || '',
+          df: LINK_DIFF[k] || '',
+          at: s.linkAt || new Date(0).toISOString()
+        };
+      }
+    });
+    return cells;
+  }
+
+  function linkApply(p){
+    if(!p || !p.cells || p.week !== weekKey()) return 0;
+    var n = 0;
+    state.chars.forEach(function(c){
+      var got = p.cells[c.name];
+      if(!got) return;
+      raidsFor(c.ilv).forEach(function(r){
+        var rid = LINK_RAID[r.key];
+        if(!rid || !got[rid]) return;
+        var cell = got[rid];
+        if(!cell || !cell.at) return;
+        var s = slotOf(c, r);
+        var mine = s.linkAt || '';
+        if(cell.at <= mine) return;                       // 내 것이 더 최신
+        if(cell.df && LINK_DIFF[r.key] && cell.df !== LINK_DIFF[r.key]) return;  // 난이도가 다르면 건너뛴다
+        s.done = !!cell.d;
+        s.mode = cell.m || '';
+        s.manual = true;        // 다른 사이트에서 정한 값이니 민코드 자동 반영으로 덮지 않는다
+        s.autoDone = '';
+        s.linkAt = cell.at;
+        n++;
+      });
+    });
+    return n;
+  }
+
+  function linkPull(){
+    return fetch(LINK_URL + '?t=' + Date.now(), { cache:'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(o){
+        var remote = o && o.data;
+        if(!remote || !remote.savedAt) return false;
+        var mine = storeGet(LINK_AT) || '';
+        if(remote.savedAt <= mine) return false;
+        var n = linkApply(remote);
+        storeSet(LINK_AT, remote.savedAt);
+        if(n) saveState();
+        return n > 0;
+      })
+      .catch(function(){ return false; });
+  }
+
+  // 올리기 전에 원격을 먼저 읽어 칸 단위로 합친다.
+  // 그래야 한쪽에서 올릴 때 다른 쪽이 남긴 칸을 지우지 않는다.
+  function linkMerge(mine, remote){
+    var out = {};
+    var wk = weekKey();
+    function putAll(src){
+      if(!src) return;
+      for(var nick in src){
+        if(!src.hasOwnProperty(nick)) continue;
+        var raids = src[nick] || {};
+        for(var rid in raids){
+          if(!raids.hasOwnProperty(rid)) continue;
+          var cell = raids[rid];
+          if(!cell) continue;
+          out[nick] = out[nick] || {};
+          var cur = out[nick][rid];
+          if(!cur || String(cell.at || '') > String(cur.at || '')) out[nick][rid] = cell;
+        }
+      }
+    }
+    // 원격은 이번 주 것만 반영한다 (지난 주 값이 되살아나지 않게)
+    if(remote && remote.week === wk) putAll(remote.cells);
+    putAll(mine);
+    return out;
+  }
+
+  function linkPush(now){
+    clearTimeout(linkTimer);
+    linkTimer = setTimeout(function(){
+      if(linkRunning) return;
+      linkRunning = true;
+      var mine = linkCells();
+      fetch(LINK_URL + '?t=' + Date.now(), { cache:'no-store' })
+        .then(function(r){ return r.ok ? r.json() : null; })
+        .catch(function(){ return null; })
+        .then(function(o){
+          var merged = linkMerge(mine, o && o.data);
+          var p = { v:1, week: weekKey(), savedAt: new Date().toISOString(), cells: merged };
+          return fetch(LINK_URL, {
+            method:'PUT', headers:{ 'Content-Type':'application/json' },
+            body: JSON.stringify({ name:'loa-link-state', data: p })
+          }).then(function(r){
+            if(r.ok) storeSet(LINK_AT, p.savedAt);
+          });
+        })
+        .catch(function(){})
+        .then(function(){ linkRunning = false; });
+    }, now ? 0 : 1800);
+  }
+
+  // 이 칸을 '내가 마지막으로 바꿨다'고 표시한다 (연동에서 누가 이길지 가르는 시각)
+  function touchLink(s){
+    s.linkAt = new Date().toISOString();
   }
 
   function partyOf(c, raid){
@@ -1226,6 +1374,7 @@
     tap.addEventListener('click', function(){
       s.done = !s.done;
       s.manual = true; s.autoDone = '';
+      touchLink(s);
       saveState(); render();
     });
 
@@ -1240,6 +1389,7 @@
     md.addEventListener('change', function(){
       s.mode = md.value;
       md.className = 'rmode' + (s.mode === 'solo' ? ' solo' : (s.mode === 'party' ? ' party' : ''));
+      touchLink(s);
       saveState();
     });
 
@@ -1415,6 +1565,7 @@
       s.done = !s.done;
       s.manual = true;                     // 직접 누른 칸은 민코드 자동 반영에서 제외
       s.autoDone = '';
+      touchLink(s);
       saveState();
       render();
     });
@@ -1433,6 +1584,7 @@
     md.addEventListener('change', function(){
       s.mode = md.value;
       md.className = 'rmode' + (s.mode === 'solo' ? ' solo' : (s.mode === 'party' ? ' party' : ''));
+      touchLink(s);
       saveState();
     });
 
@@ -1754,7 +1906,10 @@
   loadState();
   render();
   syncPull().then(function(changed){ if(changed){ applyPartyDone(); render(); } });
+  linkPull().then(function(changed){ if(changed){ applyPartyDone(); render(); } });
   fetchParty().then(function(){ if(applyPartyDone()) saveState(); render(); });
+  // 1분마다 두 사이트 공용 저장소를 조용히 확인한다 (다른 화면에서 체크한 것을 받아 온다)
+  setInterval(function(){ linkPull().then(function(changed){ if(changed){ applyPartyDone(); render(); } }); }, 60000);
 
   // 대시보드 전투력/로펙 점수를 읽어 채운다 (저장된 값보다 우선)
   fetchDash().then(function(){
