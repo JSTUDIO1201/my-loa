@@ -517,7 +517,7 @@
     var r = storeSet(K_STATE, JSON.stringify({ chars: state.chars }));
     if(r === 'none') toast('저장 공간이 막혀 있어요. 「⋯ → 백업」으로 파일을 남겨 주세요', 'err');
     try{ syncPush(); }catch(e){}
-    try{ linkPush(); }catch(e){}
+    try{ linkWriteShared(); linkPushCloud(); }catch(e){}
   }
   function saveKey(k){
     state.key = k;
@@ -881,9 +881,10 @@
   }
 
   /* ---------- 두 사이트 연동 ----------
-     my-loa(원정대)와 loa-expedition-dashboard(레이드)가 같은 저장소를 함께 쓴다.
-     칸 하나하나를 '마지막에 바뀐 시각'으로 견줘서 더 최근 것만 이긴다.
-     형식: { v:1, week:"2026-12-02", savedAt:ISO, cells:{ 닉네임:{ 레이드id:{d:0|1, m:'', df:'nightmare', at:ISO} } } } */
+     my-loa 와 loa-expedition-dashboard 는 같은 주소(jstudio1201.github.io)라
+     브라우저 localStorage 를 함께 쓴다. 그래서 서버 없이 같은 폰 안에서 바로 주고받는다.
+     칸 하나하나를 '마지막에 바뀐 시각(at)'으로 견줘 더 최근 것만 이긴다. */
+  var LINK_KEY = 'loa_link_cells_v1';
   var LINK_URL = 'https://api.restful-api.dev/objects/ff808181a2289a8e01a25082b04c2572';
   var LINK_AT = 'loa_link_at';
   var linkTimer = null, linkRunning = false;
@@ -907,6 +908,7 @@
     a3H:'hard'
   };
 
+  // 사용자가 직접 바꾼 칸만 싣는다 (민코드 자동 완료는 양쪽이 party.txt 에서 각자 받는다)
   function linkCells(){
     var cells = {};
     state.chars.forEach(function(c){
@@ -914,17 +916,11 @@
       for(var k in c.raids){
         if(!c.raids.hasOwnProperty(k)) continue;
         var s = c.raids[k];
-        if(!s) continue;
+        if(!s || !s.linkAt) continue;
         var rid = LINK_RAID[k];
         if(!rid) continue;
-        if(!s.done && !s.mode && !s.linkAt) continue;   // 아무 표시도 없는 칸은 싣지 않는다
         cells[c.name] = cells[c.name] || {};
-        cells[c.name][rid] = {
-          d: s.done ? 1 : 0,
-          m: s.mode || '',
-          df: LINK_DIFF[k] || '',
-          at: s.linkAt || new Date(0).toISOString()
-        };
+        cells[c.name][rid] = { d: s.done ? 1 : 0, m: s.mode || '', df: LINK_DIFF[k] || '', at: s.linkAt };
       }
     });
     return cells;
@@ -942,12 +938,11 @@
         var cell = got[rid];
         if(!cell || !cell.at) return;
         var s = slotOf(c, r);
-        var mine = s.linkAt || '';
-        if(cell.at <= mine) return;                       // 내 것이 더 최신
-        if(cell.df && LINK_DIFF[r.key] && cell.df !== LINK_DIFF[r.key]) return;  // 난이도가 다르면 건너뛴다
+        if(cell.at <= (s.linkAt || '')) return;            // 내 것이 더 최신
+        if(cell.df && LINK_DIFF[r.key] && cell.df !== LINK_DIFF[r.key]) return;
         s.done = !!cell.d;
         s.mode = cell.m || '';
-        s.manual = true;        // 다른 사이트에서 정한 값이니 민코드 자동 반영으로 덮지 않는다
+        s.manual = true;
         s.autoDone = '';
         s.linkAt = cell.at;
         n++;
@@ -956,27 +951,8 @@
     return n;
   }
 
-  function linkPull(){
-    return fetch(LINK_URL + '?t=' + Date.now(), { cache:'no-store' })
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(o){
-        var remote = o && o.data;
-        if(!remote || !remote.savedAt) return false;
-        var mine = storeGet(LINK_AT) || '';
-        if(remote.savedAt <= mine) return false;
-        var n = linkApply(remote);
-        storeSet(LINK_AT, remote.savedAt);
-        if(n) saveState();
-        return n > 0;
-      })
-      .catch(function(){ return false; });
-  }
-
-  // 올리기 전에 원격을 먼저 읽어 칸 단위로 합친다.
-  // 그래야 한쪽에서 올릴 때 다른 쪽이 남긴 칸을 지우지 않는다.
   function linkMerge(mine, remote){
     var out = {};
-    var wk = weekKey();
     function putAll(src){
       if(!src) return;
       for(var nick in src){
@@ -992,37 +968,53 @@
         }
       }
     }
-    // 원격은 이번 주 것만 반영한다 (지난 주 값이 되살아나지 않게)
-    if(remote && remote.week === wk) putAll(remote.cells);
+    if(remote && remote.week === weekKey()) putAll(remote.cells);
     putAll(mine);
     return out;
   }
 
-  function linkPush(now){
+  function linkReadShared(){
+    try{ var raw = localStorage.getItem(LINK_KEY); return raw ? JSON.parse(raw) : null; }catch(e){ return null; }
+  }
+
+  // 이 폰의 두 앱이 함께 보는 칸. 쓰면 다른 탭에 storage 이벤트로 알려 준다.
+  function linkWriteShared(){
+    var cur = linkReadShared();
+    var p = { week: weekKey(), savedAt: new Date().toISOString(), cells: linkMerge(linkCells(), cur) };
+    try{ localStorage.setItem(LINK_KEY, JSON.stringify(p)); }catch(e){}
+    return p;
+  }
+
+  // 이 폰 공용 칸을 읽어 반영한다 (즉시·확실)
+  function linkPullShared(){
+    var p = linkReadShared();
+    if(!p) return 0;
+    var n = linkApply(p);
+    if(n) saveState();
+    return n;
+  }
+
+  // 다른 기기까지 넘기려는 보조 수단. 실패해도 이 폰 동기화에는 영향 없다.
+  function linkPushCloud(){
     clearTimeout(linkTimer);
     linkTimer = setTimeout(function(){
       if(linkRunning) return;
+      var cells = linkCells();
+      var keys = Object.keys(cells);
+      if(keys.length > 12) keys = keys.slice(0, 12);       // 서버 한도(약 1KB)에 맞춰 줄인다
+      var slim = {};
+      keys.forEach(function(k){ slim[k] = cells[k]; });
+      var body = JSON.stringify({ name:'loa-link-state',
+        data:{ v:1, week: weekKey(), savedAt: new Date().toISOString(), cells: slim } });
+      if(body.length > 900) return;                        // 넘으면 보내지 않는다
       linkRunning = true;
-      var mine = linkCells();
-      fetch(LINK_URL + '?t=' + Date.now(), { cache:'no-store' })
-        .then(function(r){ return r.ok ? r.json() : null; })
-        .catch(function(){ return null; })
-        .then(function(o){
-          var merged = linkMerge(mine, o && o.data);
-          var p = { v:1, week: weekKey(), savedAt: new Date().toISOString(), cells: merged };
-          return fetch(LINK_URL, {
-            method:'PUT', headers:{ 'Content-Type':'application/json' },
-            body: JSON.stringify({ name:'loa-link-state', data: p })
-          }).then(function(r){
-            if(r.ok) storeSet(LINK_AT, p.savedAt);
-          });
-        })
-        .catch(function(){})
-        .then(function(){ linkRunning = false; });
-    }, now ? 0 : 1800);
+      fetch(LINK_URL, { method:'PUT', headers:{ 'Content-Type':'application/json' }, body: body })
+        .then(function(){ linkRunning = false; })
+        .catch(function(){ linkRunning = false; });
+    }, 1800);
   }
 
-  // 이 칸을 '내가 마지막으로 바꿨다'고 표시한다 (연동에서 누가 이길지 가르는 시각)
+  // 이 칸을 '내가 마지막으로 바꿨다'고 표시한다
   function touchLink(s){
     s.linkAt = new Date().toISOString();
   }
@@ -1906,10 +1898,27 @@
   loadState();
   render();
   syncPull().then(function(changed){ if(changed){ applyPartyDone(); render(); } });
-  linkPull().then(function(changed){ if(changed){ applyPartyDone(); render(); } });
+  if(linkPullShared()){ applyPartyDone(); render(); }
   fetchParty().then(function(){ if(applyPartyDone()) saveState(); render(); });
-  // 1분마다 두 사이트 공용 저장소를 조용히 확인한다 (다른 화면에서 체크한 것을 받아 온다)
-  setInterval(function(){ linkPull().then(function(changed){ if(changed){ applyPartyDone(); render(); } }); }, 60000);
+  // 다른 탭(다른 앱)에서 바뀌면 바로 받는다
+  window.addEventListener('storage', function(ev){
+    if(ev.key !== LINK_KEY) return;
+    if(linkPullShared()){ applyPartyDone(); render(); }
+  });
+  // 다른 기기에서 바꾼 것도 받아 온다 (실패해도 이 폰 동기화는 그대로)
+  setInterval(function(){
+    linkPullShared();
+    fetch(LINK_URL + '?t=' + Date.now(), { cache:'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(o){
+        var remote = o && o.data;
+        if(!remote || !remote.savedAt) return;
+        if(remote.savedAt <= (storeGet(LINK_AT) || '')) return;
+        if(linkApply(remote)){ saveState(); applyPartyDone(); render(); }
+        storeSet(LINK_AT, remote.savedAt);
+      })
+      .catch(function(){});
+  }, 60000);
 
   // 대시보드 전투력/로펙 점수를 읽어 채운다 (저장된 값보다 우선)
   fetchDash().then(function(){
