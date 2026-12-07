@@ -777,7 +777,7 @@
   /* ---------- 기기 간 동기화 (레이드 체크 상태만) ----------
      localStorage 가 원본이고, 클라우드에 사본을 둔다.
      다른 기기에서 열면 더 최근 것을 받아 덮는다. 실패해도 로컬은 그대로. */
-  var SYNC_URL = 'https://api.restful-api.dev/objects/ff808181a2289a8e01a2389b71885c0e';
+  var SYNC_URL = 'https://loa-sync-default-rtdb.asia-southeast1.firebasedatabase.app/roster.json';
   var SYNC_AT  = 'loa_sync_at';
   var syncTimer = null, syncRunning = false;
 
@@ -840,6 +840,9 @@
       for(var k in r){
         if(!r.hasOwnProperty(k)) continue;
         var src = r[k] || {};
+        var cur = c.raids[k];
+        // 내 칸이 더 최근이면 건드리지 않는다 (양쪽에서 체크해도 안 사라지게)
+        if(cur && cur.linkAt && src.linkAt && String(src.linkAt) <= String(cur.linkAt)) continue;
         c.raids[k] = { done: !!src.done, mode: src.mode || '', manual: !!src.manual, autoDone: src.autoDone || '', linkAt: src.linkAt || '' };
         n++;
       }
@@ -851,8 +854,7 @@
   function syncPull(){
     return fetch(SYNC_URL + '?t=' + Date.now(), { cache:'no-store' })
       .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(o){
-        var remote = o && o.data;
+      .then(function(remote){
         if(!remote || !remote.savedAt) return false;
         var mine = storeGet(SYNC_AT) || '';
         if(remote.savedAt <= mine) return false;      // 내 것이 더 최신
@@ -869,14 +871,21 @@
     syncTimer = setTimeout(function(){
       if(syncRunning) return;
       syncRunning = true;
-      var p = syncPayload();
-      fetch(SYNC_URL, {
-        method:'PUT', headers:{ 'Content-Type':'application/json' },
-        body: JSON.stringify({ name:'loa-roster-state', data: p })
-      }).then(function(r){
-        if(r.ok) storeSet(SYNC_AT, p.savedAt);
-        syncRunning = false;
-      }).catch(function(){ syncRunning = false; });
+      // 올리기 전에 먼저 받아 합친다 (다른 기기 칸을 지우지 않게)
+      fetch(SYNC_URL + '?t=' + Date.now(), { cache:'no-store' })
+        .then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(remote){
+          if(remote && remote.savedAt) syncApply(remote);
+          var p = syncPayload();
+          return fetch(SYNC_URL, {
+            method:'PUT', headers:{ 'Content-Type':'application/json' },
+            body: JSON.stringify(p)
+          }).then(function(r){
+            if(r.ok) storeSet(SYNC_AT, p.savedAt);
+            syncRunning = false;
+          });
+        })
+        .catch(function(){ syncRunning = false; });
     }, now ? 0 : 1800);
   }
 
@@ -885,7 +894,7 @@
      브라우저 localStorage 를 함께 쓴다. 그래서 서버 없이 같은 폰 안에서 바로 주고받는다.
      칸 하나하나를 '마지막에 바뀐 시각(at)'으로 견줘 더 최근 것만 이긴다. */
   var LINK_KEY = 'loa_link_cells_v1';
-  var LINK_URL = 'https://api.restful-api.dev/objects/ff808181a2289a8e01a25082b04c2572';
+  var LINK_CLOUD = 'https://loa-sync-default-rtdb.asia-southeast1.firebasedatabase.app/loa.json';
   var LINK_AT = 'loa_link_at';
   var linkTimer = null, linkRunning = false;
 
@@ -932,21 +941,30 @@
     state.chars.forEach(function(c){
       var got = p.cells[c.name];
       if(!got) return;
-      raidsFor(c.ilv).forEach(function(r){
-        var rid = LINK_RAID[r.key];
-        if(!rid || !got[rid]) return;
+      var list = raidsFor(c.ilv);
+      for(var rid in got){
+        if(!got.hasOwnProperty(rid)) continue;
         var cell = got[rid];
-        if(!cell || !cell.at) return;
-        var s = slotOf(c, r);
-        if(cell.at <= (s.linkAt || '')) return;            // 내 것이 더 최신
-        if(cell.df && LINK_DIFF[r.key] && cell.df !== LINK_DIFF[r.key]) return;
+        if(!cell || !cell.at) continue;
+        // 이 레이드 id 의 슬롯을 찾는다. 난이도가 있으면 그 난이도 슬롯을 고른다.
+        var pick = null, fallback = null;
+        for(var i=0;i<list.length;i++){
+          var r2 = list[i];
+          if(LINK_RAID[r2.key] !== rid) continue;
+          if(!fallback) fallback = r2;
+          if(!cell.df || LINK_DIFF[r2.key] === cell.df){ pick = r2; break; }
+        }
+        if(!pick) pick = fallback;
+        if(!pick) continue;
+        var s = slotOf(c, pick);
+        if(cell.at <= (s.linkAt || '')) continue;          // 내 것이 더 최신
         s.done = !!cell.d;
         s.mode = cell.m || '';
         s.manual = true;
         s.autoDone = '';
         s.linkAt = cell.at;
         n++;
-      });
+      }
     });
     return n;
   }
@@ -994,24 +1012,37 @@
     return n;
   }
 
-  // 다른 기기까지 넘기려는 보조 수단. 실패해도 이 폰 동기화에는 영향 없다.
+  // 다른 기기와 주고받는 클라우드 저장소 (Firebase Realtime Database)
   function linkPushCloud(){
     clearTimeout(linkTimer);
     linkTimer = setTimeout(function(){
       if(linkRunning) return;
-      var cells = linkCells();
-      var keys = Object.keys(cells);
-      if(keys.length > 12) keys = keys.slice(0, 12);       // 서버 한도(약 1KB)에 맞춰 줄인다
-      var slim = {};
-      keys.forEach(function(k){ slim[k] = cells[k]; });
-      var body = JSON.stringify({ name:'loa-link-state',
-        data:{ v:1, week: weekKey(), savedAt: new Date().toISOString(), cells: slim } });
-      if(body.length > 900) return;                        // 넘으면 보내지 않는다
+      var cur = linkReadShared();
+      if(!cur) return;
+      var body = JSON.stringify({ v:1, week: cur.week, savedAt: cur.savedAt, cells: cur.cells });
       linkRunning = true;
-      fetch(LINK_URL, { method:'PUT', headers:{ 'Content-Type':'application/json' }, body: body })
+      fetch(LINK_CLOUD, { method:'PUT', headers:{ 'Content-Type':'application/json' }, body: body })
         .then(function(){ linkRunning = false; })
         .catch(function(){ linkRunning = false; });
-    }, 1800);
+    }, 1200);
+  }
+
+  // 클라우드에서 다른 기기가 바꾼 칸을 받아 온다
+  function linkPullCloud(){
+    return fetch(LINK_CLOUD + '?t=' + Date.now(), { cache:'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(o){
+        if(!o || !o.savedAt || !o.cells) return 0;
+        if(o.week !== weekKey()) return 0;
+        var mine = storeGet(LINK_AT) || '';
+        if(String(o.savedAt) <= String(mine)) return 0;
+        storeSet(LINK_AT, o.savedAt);
+        var cur = linkReadShared();
+        var p = { week: o.week, savedAt: o.savedAt, cells: linkMerge(cur ? cur.cells : null, o) };
+        try{ localStorage.setItem(LINK_KEY, JSON.stringify(p)); }catch(e){}
+        return linkApply(p);
+      })
+      .catch(function(){ return 0; });
   }
 
   // 이 칸을 '내가 마지막으로 바꿨다'고 표시한다
@@ -1899,6 +1930,7 @@
   render();
   syncPull().then(function(changed){ if(changed){ applyPartyDone(); render(); } });
   if(linkPullShared()){ applyPartyDone(); render(); }
+  linkPullCloud().then(function(n){ if(n){ saveState(); applyPartyDone(); render(); } });
   fetchParty().then(function(){ if(applyPartyDone()) saveState(); render(); });
   // 다른 탭(다른 앱)에서 바뀌면 바로 받는다
   window.addEventListener('storage', function(ev){
@@ -1908,23 +1940,21 @@
   // 다른 기기에서 바꾼 것도 받아 온다 (실패해도 이 폰 동기화는 그대로)
   setInterval(function(){
     linkPullShared();
-    fetch(LINK_URL + '?t=' + Date.now(), { cache:'no-store' })
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(o){
-        var remote = o && o.data;
-        if(!remote || !remote.savedAt) return;
-        if(remote.savedAt <= (storeGet(LINK_AT) || '')) return;
-        if(linkApply(remote)){ saveState(); applyPartyDone(); render(); }
-        storeSet(LINK_AT, remote.savedAt);
-      })
-      .catch(function(){});
-  }, 60000);
+    linkPullCloud().then(function(n){ if(n){ saveState(); applyPartyDone(); render(); } });
+  }, 45000);
 
   // 대시보드 전투력/로펙 점수를 읽어 채운다 (저장된 값보다 우선)
   fetchDash().then(function(){
     var n = 0;
     state.chars.forEach(function(c){ if(applyDash(c)) n++; });
     if(n){ saveState(); render(); }
+  });
+
+  // 다른 화면에 갔다 돌아오면 클라우드 값을 바로 확인한다
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden) return;
+    linkPullShared();
+    linkPullCloud().then(function(n){ if(n){ saveState(); applyPartyDone(); render(); } });
   });
 
   // 1시간마다 파티 스냅샷과 대시보드 값을 조용히 다시 읽는다 (앱을 열어둔 동안)
