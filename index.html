@@ -372,6 +372,18 @@
     var wed = new Date(kst.getFullYear(), kst.getMonth(), kst.getDate() - back);
     return wed.getFullYear() + '-' + pad(wed.getMonth() + 1) + '-' + pad(wed.getDate());
   }
+  // 이번 주차가 시작된 시각(수요일 06:00 KST)의 epoch ms
+  function weekStartMs(){
+    var k = weekKey().split('-');
+    return Date.parse(k[0] + '-' + k[1] + '-' + k[2] + 'T06:00:00+09:00');
+  }
+  // 스냅샷이 이번 주차 것인지. 지난 주에 찍힌 완료 도장을 이번 주에 쓰지 않는다.
+  function partyFresh(){
+    if(!partyData || !partyData.updated) return false;
+    var t = Date.parse(partyData.updated);
+    if(isNaN(t)) return false;
+    return t >= weekStartMs();
+  }
 
   /* ---------- 직업 심볼 (인라인 SVG) ---------- */
   // 계열별로 아이콘을 하나씩 둔다. 색은 계열 색.
@@ -1123,6 +1135,7 @@
   function partyCompleted(c, raid){
     var g = raidGroupOf(raid.name);
     if(!g) return false;
+    if(!partyFresh()) return false;      // 지난 주 스냅샷의 완료 도장은 쓰지 않는다
     var e = partyEntry(c, raid);
     if(!e) return false;
     if(!modeMatches(e.m, raid.name)) return false;
@@ -1136,10 +1149,27 @@
   // 사용자가 직접 누른 체크(s.manual)는 건드리지 않는다.
   function applyPartyDone(){
     var wk = weekKey(), changed = 0;
+    if(!partyFresh()){
+      // 스냅샷이 지난 주 것이면, 우리가 자동으로 켠 체크는 이번 주에 아직 안 간 것이므로 되돌린다.
+      state.chars.forEach(function(c){
+        for(var k in (c.raids || {})){
+          if(!c.raids.hasOwnProperty(k)) continue;
+          var s0 = c.raids[k];
+          if(!s0 || s0.manual) continue;
+          if(s0.autoDone && s0.autoDone !== wk){ if(s0.done) changed++; s0.done = false; s0.autoDone = ''; }
+          else if(s0.autoDone && s0.autoDone === wk){ /* 이번 주에 켠 것 — 아래에서 재판정 */ }
+        }
+      });
+    }
     state.chars.forEach(function(c){
       raidsFor(c.ilv).forEach(function(r){
         var s = slotOf(c, r);
         if(s.manual) return;                 // 사용자가 직접 누른 칸은 그대로 둔다
+        // 솔로로 도는 레이드는 공대 완료 도장을 받지 않는다 (자동으로 켠 것도 되돌린다)
+        if(s.mode === 'solo'){
+          if(s.autoDone){ if(s.done) changed++; s.done = false; s.autoDone = ''; }
+          return;
+        }
         var on = partyCompleted(c, r);
         if(on){
           if(s.autoDone !== wk){ if(!s.done) changed++; s.done = true; s.autoDone = wk; }
