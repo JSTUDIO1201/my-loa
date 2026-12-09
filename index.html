@@ -19,7 +19,10 @@
     --freeBg:rgba(247,215,154,.13); --boundBg:rgba(127,133,152,.15);
     --ok:#4fc48a; --err:#e2607a;
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  /* 아이폰이 빠른 두 번 탭을 더블탭 확대로 삼켜 첫 탭이 씹히던 문제 — 확대·지연 제거 (2026-12-10) */
+  html{touch-action:manipulation}
+  button,select,input,a,label{touch-action:manipulation}
   html,body{margin:0;padding:0}
   body{
     background:var(--bg);color:var(--txt);
@@ -372,6 +375,32 @@
     var wed = new Date(kst.getFullYear(), kst.getMonth(), kst.getDate() - back);
     return wed.getFullYear() + '-' + pad(wed.getMonth() + 1) + '-' + pad(wed.getDate());
   }
+  // 같은 곳을 짧은 사이에 두 번 눌렀을 때 두 번째를 무시한다.
+  // 아이폰이 더블탭으로 보고 두 번 발화시키면 체크가 켜졌다 바로 꺼져
+  // 두세 번 눌러야 하는 문제가 있었다 (2026-12-10).
+  // 누른 요소가 그 사이 다시 그려져 사라지면, 브라우저가 같은 좌표에 '유령 클릭'을
+  // 한 번 더 보낸다. 그래서 다른 칸이 같이 눌렸다 풀리고 두세 번 눌러야 했다 (2026-12-10).
+  // 누르기 시작한 요소가 이미 문서에 없으면 그 클릭은 버린다.
+  var _pdEl = null, _pdAt = 0;
+  document.addEventListener('pointerdown', function(ev){
+    var t = ev.target;
+    _pdEl = (t && t.closest) ? t.closest('button,a,select,input,label,[data-act]') : null;
+    _pdAt = Date.now();
+  }, true);
+  document.addEventListener('click', function(ev){
+    if(_pdEl && !document.contains(_pdEl) && (Date.now() - _pdAt) < 900){
+      ev.stopPropagation(); ev.preventDefault();
+    }
+  }, true);
+
+  var _tapKey = '', _tapAt = 0;
+  function tapOnce(key){
+    var now = Date.now();
+    if(key === _tapKey && (now - _tapAt) < 320) return false;
+    _tapKey = key; _tapAt = now;
+    return true;
+  }
+
   // 이번 주차가 시작된 시각(수요일 06:00 KST)의 epoch ms
   function weekStartMs(){
     var k = weekKey().split('-');
@@ -1491,6 +1520,7 @@
 
     tap.appendChild(tick); tap.appendChild(nm); tap.appendChild(rg);
     tap.addEventListener('click', function(){
+      if(!tapOnce('u|' + c.name + '|' + r.key)) return;
       s.done = !s.done;
       s.manual = true; s.autoDone = '';
       s.sig = doneSig();
@@ -1682,9 +1712,11 @@
     tap.appendChild(rg);
 
     tap.addEventListener('click', function(){
+      if(!tapOnce('r|' + c.name + '|' + r.key)) return;
       s.done = !s.done;
       s.manual = true;                     // 직접 누른 칸은 민코드 자동 반영에서 제외
       s.autoDone = '';
+      s.sig = doneSig();
       touchLink(s);
       saveState();
       render();
@@ -1894,6 +1926,7 @@
 
   /* ---------- 이벤트 ---------- */
   $('tabChar').addEventListener('click', function(){
+    if(!tapOnce('tab|tabChar')) return;
     currentTab = 'char';
     $('tabChar').classList.add('on');
     $('tabRaid').classList.remove('on'); $('tabUnset').classList.remove('on'); $('tabParty').classList.remove('on');
@@ -1901,6 +1934,7 @@
     $('list').style.display = ''; $('raidList').style.display = 'none';
   });
   $('tabRaid').addEventListener('click', function(){
+    if(!tapOnce('tab|tabRaid')) return;
     currentTab = 'raid';
     $('tabRaid').classList.add('on');
     $('tabChar').classList.remove('on'); $('tabUnset').classList.remove('on'); $('tabParty').classList.remove('on');
@@ -1909,6 +1943,7 @@
   });
 
   $('tabUnset').addEventListener('click', function(){
+    if(!tapOnce('tab|tabUnset')) return;
     currentTab = 'unset';
     $('tabUnset').classList.add('on');
     $('tabChar').classList.remove('on'); $('tabRaid').classList.remove('on'); $('tabParty').classList.remove('on');
@@ -1917,6 +1952,7 @@
   });
 
   $('tabParty').addEventListener('click', function(){
+    if(!tapOnce('tab|tabParty')) return;
     currentTab = 'party';
     $('tabParty').classList.add('on');
     $('tabChar').classList.remove('on'); $('tabRaid').classList.remove('on'); $('tabUnset').classList.remove('on');
