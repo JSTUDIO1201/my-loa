@@ -276,7 +276,7 @@
 
 <header>
   <div class="hrow">
-    <h1>원정대</h1><span class="ver">v1210c</span>
+    <h1>원정대</h1><span class="ver">v1210d</span>
     <span class="wk" id="wk">—</span>
     <button class="reload" id="btnNow">지금 갱신</button>
     <button class="reload" id="btnReload">새로고침</button>
@@ -391,6 +391,12 @@
   // 클릭을 한 번 더 보내는데, 그게 새로 그려진 옆 칸에 떨어져 같이 눌렸다 풀린다.
   // 그래서 '짝이 되는 pointerdown 이 없는 클릭'은 버린다 (2026-12-10).
   var _pdSeq = 0, _clickSeq = 0, _pdEl = null, _pdAt = 0, _renderedAt = 0;
+  // 마지막으로 실제 처리한 클릭의 좌표·시각. 같은 자리로 곧바로 또 오는 클릭을 가려낸다.
+  var _lcX = -1, _lcY = -1, _lcAt = 0, _lcEl = null;
+  // 체크 칸을 누른 직후엔 잠깐 다른 신뢰 클릭을 받지 않는다.
+  // 다시 그리기 직후 아이폰이 보내는 두 번째 클릭이 옆 칸을 건드리는 것을 원천 차단한다.
+  var _tapLock = 0;
+  function lockTaps(ms){ _tapLock = Date.now() + (ms || 260); }
   function _sel(ev){
     var t = ev.target;
     if(!t || !t.closest) return null;
@@ -401,12 +407,25 @@
   }, true);
   document.addEventListener('click', function(ev){
     // 스크립트가 부른 click()(isTrusted=false)은 막지 않는다.
-    var orphan = ev.isTrusted !== false && (_pdSeq === _clickSeq) && (Date.now() - _renderedAt < 400);
+    var trusted = ev.isTrusted !== false;
+    var nowT = Date.now();
+    var orphan = trusted && (_pdSeq === _clickSeq) && (nowT - _renderedAt < 400);
     var now = _sel(ev);
-    var stray = (_pdEl && now && _pdEl !== now && (Date.now() - _pdAt) < 1200);
-    var gone = (_pdEl && !document.contains(_pdEl) && (Date.now() - _pdAt) < 1200);
+    var stray = (_pdEl && now && _pdEl !== now && (nowT - _pdAt) < 1200);
+    var gone = (_pdEl && !document.contains(_pdEl) && (nowT - _pdAt) < 1200);
+    // ⭐ 핵심: 한 번 누르면 목록을 통째로 다시 그린다. 아이폰은 그 직후 '같은 좌표'로
+    // 클릭을 한 번 더 보내는데, 다시 그려진 자리에 다른 칸이 와 있어 그 칸까지 눌린다.
+    // 손가락을 댄 곳과 같은 자리(±12px)에서 0.7초 안에 또 온 클릭은 유령으로 보고 버린다.
+    // 방금 누른 것과 '다른 요소'인데 같은 자리에서 곧바로 또 오면 유령이다.
+    // 같은 요소면 그대로 통과시켜(빠르게 두 번 눌러 되돌리는 경우) tapOnce 가 0.32초만 막는다.
+    var ghost = trusted && _lcAt && now && _lcEl && now !== _lcEl &&
+                (nowT - _lcAt < 500) &&
+                Math.abs((ev.clientX || 0) - _lcX) <= 14 &&
+                Math.abs((ev.clientY || 0) - _lcY) <= 14;
     _clickSeq = _pdSeq; _pdEl = null;
-    if(orphan || stray || gone){ ev.stopPropagation(); ev.preventDefault(); }
+    var locked = trusted && _tapLock && nowT < _tapLock;
+    if(orphan || stray || gone || ghost || locked){ ev.stopPropagation(); ev.preventDefault(); return; }
+    _lcX = ev.clientX || 0; _lcY = ev.clientY || 0; _lcAt = nowT; _lcEl = now;
   }, true);
 
   var _tapKey = '', _tapAt = 0;
@@ -1538,11 +1557,15 @@
     tap.appendChild(tick); tap.appendChild(nm); tap.appendChild(rg);
     tap.addEventListener('click', function(){
       if(!tapOnce('u|' + c.name + '|' + r.key)) return;
+      lockTaps(260);
       s.done = !s.done;
       s.manual = true; s.autoDone = '';
       s.sig = doneSig();
       touchLink(s);
-      saveState(); render();
+      saveState();
+      tap.className = 'rtap' + (s.done ? ' on' : '');
+      tick.textContent = s.done ? '✓ 완료' : '미지정';
+      renderHeader();
     });
 
     var md = document.createElement('select');
@@ -1730,13 +1753,19 @@
 
     tap.addEventListener('click', function(){
       if(!tapOnce('r|' + c.name + '|' + r.key)) return;
+      lockTaps(260);
       s.done = !s.done;
       s.manual = true;                     // 직접 누른 칸은 민코드 자동 반영에서 제외
       s.autoDone = '';
       s.sig = doneSig();
       touchLink(s);
       saveState();
-      render();
+      // 화면 전체를 다시 그리면 아이폰이 같은 자리로 클릭을 한 번 더 보내
+      // 다른 칸까지 눌린다. 그래서 이 캐릭터 카드 하나만 갈아 끼우고 합계만 새로 쓴다.
+      var cardEl = tap.closest ? tap.closest('.rcard') : null;
+      if(cardEl && cardEl.parentNode){ cardEl.parentNode.replaceChild(raidCard(c), cardEl); }
+      else { render(); }
+      renderHeader();
     });
 
     var pn2 = partyOf(c, r);
