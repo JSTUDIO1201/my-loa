@@ -377,6 +377,11 @@
     var k = weekKey().split('-');
     return Date.parse(k[0] + '-' + k[1] + '-' + k[2] + 'T06:00:00+09:00');
   }
+  // 민코드 완료 파티 목록의 지문. 사용자가 칸을 직접 누를 때 이 값을 함께 적어 두고,
+  // 그 뒤 목록이 바뀌었는지로 '내 표시를 계속 지킬지'를 가린다.
+  function doneSig(){
+    try{ return JSON.stringify((partyData && partyData.done) || {}); }catch(e){ return ''; }
+  }
   // 스냅샷이 이번 주차 것인지. 지난 주에 찍힌 완료 도장을 이번 주에 쓰지 않는다.
   function partyFresh(){
     if(!partyData || !partyData.updated) return false;
@@ -813,7 +818,7 @@
         if(!s) continue;
         // 아무 표시도 없는 칸은 싣지 않는다 (쓸데없는 덮어쓰기 방지)
         if(!s.done && !s.manual && !s.autoDone) continue;
-        r[k] = { done: !!s.done, mode: s.mode || '', manual: !!s.manual, autoDone: s.autoDone || '', linkAt: s.linkAt || '' };
+        r[k] = { done: !!s.done, mode: s.mode || '', manual: !!s.manual, autoDone: s.autoDone || '', linkAt: s.linkAt || '', sig: s.sig || '' };
       }
       if(Object.keys(r).length) out.slots[c.name] = r;
     });
@@ -855,7 +860,7 @@
         var cur = c.raids[k];
         // 내 칸이 더 최근이면 건드리지 않는다 (양쪽에서 체크해도 안 사라지게)
         if(cur && cur.linkAt && src.linkAt && String(src.linkAt) <= String(cur.linkAt)) continue;
-        c.raids[k] = { done: !!src.done, mode: src.mode || '', manual: !!src.manual, autoDone: src.autoDone || '', linkAt: src.linkAt || '' };
+        c.raids[k] = { done: !!src.done, mode: src.mode || '', manual: !!src.manual, autoDone: src.autoDone || '', linkAt: src.linkAt || '', sig: src.sig || '' };
         n++;
       }
       c.week = weekKey();
@@ -974,6 +979,7 @@
         s.mode = cell.m || '';
         s.manual = true;
         s.autoDone = '';
+        s.sig = doneSig();
         s.linkAt = cell.at;
         n++;
       }
@@ -992,6 +998,11 @@
           if(!raids.hasOwnProperty(rid)) continue;
           var cell = raids[rid];
           if(!cell) continue;
+          // 지난 주에 찍힌 칸은 이번 주에 쓰지 않는다.
+          // (주간 초기화 뒤에도 남아 '사용자가 직접 누른 칸'으로 되살아나
+          //  민코드 자동 완료를 막던 원인 — 2026-12-09)
+          var at = Date.parse(cell.at || '');
+          if(isNaN(at) || at < weekStartMs()) continue;
           out[nick] = out[nick] || {};
           var cur = out[nick][rid];
           if(!cur || String(cell.at || '') > String(cur.at || '')) out[nick][rid] = cell;
@@ -1164,7 +1175,20 @@
     state.chars.forEach(function(c){
       raidsFor(c.ilv).forEach(function(r){
         var s = slotOf(c, r);
-        if(s.manual) return;                 // 사용자가 직접 누른 칸은 그대로 둔다
+        // 사용자가 직접 누른 칸은 그대로 둔다.
+        // 단 그 뒤로 민코드 '완료 파티 목록'이 바뀌었고 이 파티가 지금 완료로 찍혀 있으면,
+        // 그 칸은 지금 사실과 어긋난 표시이므로 자동 완료를 따른다.
+        // (오늘 아침 직접 눌러 둔 칸이 남아 자동 체크를 막던 문제 — 2026-12-09)
+        if(s.manual){
+          var sig = doneSig();
+          if(s.sig === sig) return;                 // 그 뒤로 완료 목록이 그대로면 내 표시를 지킨다
+          if(!partyCompleted(c, r)) return;         // 아직 완료가 아니면 건드리지 않는다
+          // 스냅샷이 내가 누른 시각보다 나중 것이어야 한다. 그렇지 않으면 내가 더 최근에 누른 것이다.
+          var pat = Date.parse((partyData && partyData.updated) || '');
+          var lat = Date.parse(s.linkAt || '');
+          if(isNaN(pat) || (!isNaN(lat) && pat <= lat)) return;
+          s.manual = false; s.done = false;
+        }
         // 솔로로 도는 레이드는 공대 완료 도장을 받지 않는다 (자동으로 켠 것도 되돌린다)
         if(s.mode === 'solo'){
           if(s.autoDone){ if(s.done) changed++; s.done = false; s.autoDone = ''; }
@@ -1469,6 +1493,7 @@
     tap.addEventListener('click', function(){
       s.done = !s.done;
       s.manual = true; s.autoDone = '';
+      s.sig = doneSig();
       touchLink(s);
       saveState(); render();
     });
