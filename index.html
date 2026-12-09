@@ -138,7 +138,7 @@
   .rtile{display:flex;flex-direction:column;gap:5px}
   .rtap{
     display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:3px;min-height:60px;padding:7px 3px;border-radius:11px;
+    gap:3px;min-height:60px;height:60px;padding:7px 3px;border-radius:11px;
     border:1.6px solid #35334a;background:#1d1d29;color:#7d7a92;
     font-family:inherit;text-align:center;line-height:1.25;
   }
@@ -381,16 +381,24 @@
   // 누른 요소가 그 사이 다시 그려져 사라지면, 브라우저가 같은 좌표에 '유령 클릭'을
   // 한 번 더 보낸다. 그래서 다른 칸이 같이 눌렸다 풀리고 두세 번 눌러야 했다 (2026-12-10).
   // 누르기 시작한 요소가 이미 문서에 없으면 그 클릭은 버린다.
+  // 손가락을 댄 곳과 클릭이 도착한 곳이 다르면 그 클릭은 버린다.
+  // 한 번 누르면 화면을 다시 그려서, 브라우저가 같은 좌표로 보내는 두 번째 클릭이
+  // 새로 그려진 옆 칸에 떨어져 '다른 게 같이 눌렸다 풀리는' 문제가 있었다 (2026-12-10).
   var _pdEl = null, _pdAt = 0;
-  document.addEventListener('pointerdown', function(ev){
+  function _sel(ev){
     var t = ev.target;
-    _pdEl = (t && t.closest) ? t.closest('button,a,select,input,label,[data-act]') : null;
-    _pdAt = Date.now();
+    if(!t || !t.closest) return null;
+    return t.closest('button,a,select,input,label,[data-act]');
+  }
+  document.addEventListener('pointerdown', function(ev){
+    _pdEl = _sel(ev); _pdAt = Date.now();
   }, true);
   document.addEventListener('click', function(ev){
-    if(_pdEl && !document.contains(_pdEl) && (Date.now() - _pdAt) < 900){
-      ev.stopPropagation(); ev.preventDefault();
-    }
+    var now = _sel(ev);
+    var stray = (_pdEl && now && _pdEl !== now && (Date.now() - _pdAt) < 1200);
+    var gone = (_pdEl && !document.contains(_pdEl) && (Date.now() - _pdAt) < 1200);
+    _pdEl = null;
+    if(stray || gone){ ev.stopPropagation(); ev.preventDefault(); }
   }, true);
 
   var _tapKey = '', _tapAt = 0;
@@ -2103,5 +2111,6 @@
   if(!apiKey()) setTimeout(openKeySheet, 500);
 })();
 </script>
+<div id="verStamp" style="position:fixed;left:6px;bottom:calc(4px + env(safe-area-inset-bottom));font-size:8px;letter-spacing:.4px;color:#6b6b82;opacity:.75;pointer-events:none;z-index:5">v1210b</div>
 </body>
 </html>
